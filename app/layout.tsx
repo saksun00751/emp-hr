@@ -75,6 +75,17 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased ${themeClass}`}
+      // The beforeInteractive OS-fallback script below intentionally
+      // mutates this element's class (adds "dark") *before* React
+      // hydrates, whenever there's no stored preference and the
+      // visitor's OS is in dark mode -- the standard "prevent a flash of
+      // the wrong theme" pattern used by next-themes and similar
+      // libraries. That's a deliberate, known mismatch between the
+      // server-rendered class and the post-hydration DOM, not a bug;
+      // suppressHydrationWarning is the documented escape hatch for
+      // exactly this case (https://react.dev/link/hydration-mismatch)
+      // and is scoped to this one element/attribute only.
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
         {!isPublicRoute && storedPreference === null && (
