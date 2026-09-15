@@ -30,6 +30,12 @@ export default async function AdminPage() {
     "read",
     grants
   );
+  const canViewCompanySettings = canPerform(
+    profile,
+    "company_settings",
+    "read",
+    grants
+  );
 
   return (
     <div className="flex flex-1 flex-col gap-6 bg-zinc-50 px-6 py-10 dark:bg-black">
@@ -61,6 +67,14 @@ export default async function AdminPage() {
             className="self-start rounded-full border border-black/[.15] px-4 py-1.5 text-sm transition-colors hover:bg-black/[.04] dark:border-white/[.2] dark:hover:bg-[#1a1a1a]"
           >
             Website Content
+          </Link>
+        )}
+        {canViewCompanySettings && (
+          <Link
+            href="/admin/settings"
+            className="self-start rounded-full border border-black/[.15] px-4 py-1.5 text-sm transition-colors hover:bg-black/[.04] dark:border-white/[.2] dark:hover:bg-[#1a1a1a]"
+          >
+            Company Settings
           </Link>
         )}
       </div>
