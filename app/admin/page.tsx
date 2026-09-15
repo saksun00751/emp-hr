@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth";
+import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { logoutAction } from "./actions";
 
@@ -21,6 +22,14 @@ export default async function AdminPage() {
   if (!profile) {
     redirect("/login");
   }
+
+  const grants = await getOwnGrants(supabase);
+  const canViewWebsiteContent = canPerform(
+    profile,
+    "website_content",
+    "read",
+    grants
+  );
 
   return (
     <div className="flex flex-1 flex-col gap-6 bg-zinc-50 px-6 py-10 dark:bg-black">
@@ -46,6 +55,14 @@ export default async function AdminPage() {
         >
           Employees
         </Link>
+        {canViewWebsiteContent && (
+          <Link
+            href="/admin/website-content"
+            className="self-start rounded-full border border-black/[.15] px-4 py-1.5 text-sm transition-colors hover:bg-black/[.04] dark:border-white/[.2] dark:hover:bg-[#1a1a1a]"
+          >
+            Website Content
+          </Link>
+        )}
       </div>
       {profile.role === "owner" && (
         <div className="flex flex-wrap gap-2">
