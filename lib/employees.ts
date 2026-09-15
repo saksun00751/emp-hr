@@ -275,6 +275,49 @@ export async function updateEmployee(
 }
 
 /**
+ * Ticket 11: reads the *caller's own* linked Employee record (name,
+ * position only — this is a "who am I" display, not the full Employee
+ * detail view `getEmployee` provides), for rendering on their own profile
+ * view (`/admin`). Returns `null` when `profile.employee_id` is unset —
+ * distinct from "denied," since there's nothing to deny: an unlinked
+ * account simply has no Employee to show.
+ *
+ * Deliberately does NOT go through `requireCan`/`employees:read`. Per this
+ * ticket's own framing (see its `## Comments`), seeing your own
+ * name/position reflected back is not the same access pattern as
+ * `listEmployees`/`getEmployee` (browsing/reading the full Employees
+ * resource) — it's already implicit in who you are, authenticated. The
+ * query runs on the *caller's own* client so it's still RLS-gated: the
+ * additive `employees_select_own_linked` policy (migration
+ * 20260915071000_employee_self_link_read.sql) permits exactly this one
+ * row — `employees.id = the caller's own profiles.employee_id` — and
+ * nothing else, independent of any `employees:read` grant. An Admin
+ * cannot use this function to read anyone else's Employee row: the `id`
+ * queried is always derived from `profile.employee_id`, never caller
+ * input.
+ */
+export async function getOwnLinkedEmployee(
+  supabase: SupabaseClient,
+  profile: Pick<Profile, "employee_id">
+): Promise<Pick<Employee, "id" | "name" | "position"> | null> {
+  if (!profile.employee_id) {
+    return null;
+  }
+
+  const { data, error } = await supabase
+    .from("employees")
+    .select("id, name, position")
+    .eq("id", profile.employee_id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data ?? null;
+}
+
+/**
  * Deletes an Employee record. Requires `employees:delete` — user story 21.
  */
 export async function deleteEmployee(

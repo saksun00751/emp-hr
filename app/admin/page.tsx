@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth";
+import { getOwnLinkedEmployee } from "@/lib/employees";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { logoutAction } from "./actions";
@@ -23,6 +24,7 @@ export default async function AdminPage() {
     redirect("/login");
   }
 
+  const linkedEmployee = await getOwnLinkedEmployee(supabase, profile);
   const grants = await getOwnGrants(supabase);
   const canViewWebsiteContent = canPerform(
     profile,
@@ -54,6 +56,14 @@ export default async function AdminPage() {
         Logged in as <span className="font-medium">{profile.username}</span>{" "}
         ({profile.role})
       </p>
+      {linkedEmployee && (
+        <div className="rounded-lg border border-black/[.1] bg-white px-4 py-3 text-sm dark:border-white/[.15] dark:bg-[#111]">
+          <p className="text-zinc-500 dark:text-zinc-400">Linked employee record</p>
+          <p className="font-medium">
+            {linkedEmployee.name} — {linkedEmployee.position}
+          </p>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Link
           href="/admin/employees"
