@@ -1,0 +1,374 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getCurrentProfile, usernameToSyntheticEmail, type Profile } from "./auth";
+import { createServiceRoleSupabaseClient } from "./supabase/admin";
+
+/**
+ * Ticket 04: the full Owner-exclusive lifecycle for Admin accounts (create,
+ * edit username, force-reset password, deactivate/reactivate, link/unlink
+ * an Employee record). Per ADR-0003, none of this is delegable through the
+ * permission matrix — it's hard-coded to `role = owner`.
+ *
+ * Enforcement is two layers, per the spec's "defense in depth" testing
+ * decision and this ticket's own acceptance criteria:
+ *
+ * 1. Application code: every exported function here calls `requireOwner`
+ *    first, which throws `NotOwnerError` before touching the database at
+ *    all if the caller isn't an Owner.
+ * 2. RLS: unlike tickets 02/03 (which route every `profiles` write through
+ *    the service-role client, deliberately bypassing RLS), the actual
+ *    `profiles` table reads/writes below go through the *caller's own*
+ *    authenticated client (`supabase`, the same one passed in). This means
+ *    the new `profiles_owner_*` policies (migration
+ *    20260915055141_owner_manages_admins.sql) are a real second gate: even
+ *    if `requireOwner` had a bug, or an Admin called
+ *    `supabase.from("profiles")...` directly instead of going through this
+ *    module at all, RLS still denies it. See
+ *    tests/integration/admins.test.ts for a test that proves exactly that.
+ *
+ * The one operation that cannot go through RLS at all is anything touching
+ * `auth.users` (creating the account, resetting its password) — Supabase's
+ * Auth admin API is a service-role-only HTTP/RPC surface, not a table
+ * query, so there is no RLS policy that could apply to it either way. That
+ * part necessarily uses `createServiceRoleSupabaseClient()`, same as the
+ * seed script.
+ */
+export class NotOwnerError extends Error {
+  constructor() {
+    super("Only an Owner can manage Admin accounts.");
+    this.name = "NotOwnerError";
+  }
+}
+
+async function requireOwner(supabase: SupabaseClient): Promise<Profile> {
+  const profile = await getCurrentProfile(supabase);
+
+  if (!profile || profile.role !== "owner") {
+    throw new NotOwnerError();
+  }
+
+  return profile;
+}
+
+/**
+ * Generates a temporary password for a newly created or reset Admin
+ * account. Not intended to be memorable — the recipient is always
+ * immediately forced through the change-password flow (ticket 03), so this
+ * only needs to satisfy Supabase Auth's password requirements and be
+ * unguessable in the short window before it's changed.
+ */
+export function generateTemporaryPassword(): string {
+  const randomPart = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+  // Guarantees at least one of each character class Supabase's default
+  // password strength settings could plausibly require, without making the
+  // password predictable (the random part dominates the entropy).
+  return `Tmp-${randomPart}-9`;
+}
+
+export interface AdminAccount {
+  id: string;
+  username: string;
+  role: "owner" | "admin";
+  contact_email: string | null;
+  must_change_password: boolean;
+  employee_id: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+const ADMIN_ACCOUNT_COLUMNS =
+  "id, username, role, contact_email, must_change_password, employee_id, is_active, created_at";
+
+/** Lists every Admin account (not Owners), for the Owner-only admin list UI. */
+export async function listAdmins(
+  supabase: SupabaseClient
+): Promise<AdminAccount[]> {
+  await requireOwner(supabase);
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(ADMIN_ACCOUNT_COLUMNS)
+    .eq("role", "admin")
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []) as AdminAccount[];
+}
+
+export interface CreateAdminInput {
+  username: string;
+  contactEmail?: string | null;
+  employeeId?: string | null;
+}
+
+export interface CreateAdminResult {
+  id: string;
+  username: string;
+  temporaryPassword: string;
+}
+
+/**
+ * Creates a new Admin account: a `auth.users` row with a generated
+ * temporary password (via the service-role Auth admin API — unavoidable,
+ * see module docstring) and a matching `profiles` row with
+ * `must_change_password = true` (via the caller's own client, so the
+ * `profiles_owner_insert_admin` RLS policy is the real gate on the row
+ * itself).
+ *
+ * Per the spec, the temporary password is returned to the caller (the
+ * Owner) to relay out-of-band — there is no email-based invite in this
+ * phase.
+ */
+export async function createAdmin(
+  supabase: SupabaseClient,
+  input: CreateAdminInput
+): Promise<CreateAdminResult> {
+  await requireOwner(supabase);
+
+  const username = input.username.trim().toLowerCase();
+  if (!username) {
+    throw new Error("Username is required.");
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+  const email = usernameToSyntheticEmail(username);
+
+  const serviceRole = createServiceRoleSupabaseClient();
+  const { data: userData, error: createUserError } =
+    await serviceRole.auth.admin.createUser({
+      email,
+      password: temporaryPassword,
+      email_confirm: true,
+    });
+
+  if (createUserError || !userData?.user) {
+    throw new Error(
+      createUserError?.message ?? "Failed to create the Admin auth user."
+    );
+  }
+
+  const { error: profileError } = await supabase.from("profiles").insert({
+    id: userData.user.id,
+    username,
+    role: "admin",
+    contact_email: input.contactEmail ?? null,
+    employee_id: input.employeeId ?? null,
+    must_change_password: true,
+  });
+
+  if (profileError) {
+    // Best-effort cleanup, mirroring scripts/seed-owner.mjs, so a failed
+    // profile insert (e.g. duplicate username) doesn't leave an orphaned
+    // auth.users row with no matching profile behind.
+    await serviceRole.auth.admin.deleteUser(userData.user.id);
+    throw new Error(profileError.message);
+  }
+
+  return { id: userData.user.id, username, temporaryPassword };
+}
+
+/**
+ * Edits an Admin's username. Keeps `auth.users.email` (the synthetic
+ * login email, derived from username) in sync via the service-role Auth
+ * admin API, since `signInWithUsername` re-derives that email from the
+ * *current* username on every login — if only `profiles.username` changed,
+ * the Admin would be permanently locked out (their real auth email would
+ * no longer match what login derives).
+ *
+ * Scoped to `role = "admin"` rows only (both here and in the RLS policy):
+ * an Owner cannot use this to rename another Owner.
+ */
+export async function updateAdminUsername(
+  supabase: SupabaseClient,
+  adminId: string,
+  newUsername: string
+): Promise<AdminAccount> {
+  await requireOwner(supabase);
+
+  const username = newUsername.trim().toLowerCase();
+  if (!username) {
+    throw new Error("Username is required.");
+  }
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ username })
+    .eq("id", adminId)
+    .eq("role", "admin")
+    .select(ADMIN_ACCOUNT_COLUMNS)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error("Admin account not found.");
+  }
+
+  const serviceRole = createServiceRoleSupabaseClient();
+  const { error: updateAuthError } = await serviceRole.auth.admin.updateUserById(
+    adminId,
+    { email: usernameToSyntheticEmail(username), email_confirm: true }
+  );
+
+  if (updateAuthError) {
+    throw new Error(updateAuthError.message);
+  }
+
+  return data as AdminAccount;
+}
+
+export interface ResetAdminPasswordResult {
+  id: string;
+  temporaryPassword: string;
+}
+
+/**
+ * Force-resets an Admin's password: a new generated temporary password on
+ * the `auth.users` row (service-role Auth admin API), and
+ * `must_change_password` set back to `true` on the `profiles` row (via the
+ * caller's own client — RLS-gated).
+ */
+export async function resetAdminPassword(
+  supabase: SupabaseClient,
+  adminId: string
+): Promise<ResetAdminPasswordResult> {
+  await requireOwner(supabase);
+
+  const temporaryPassword = generateTemporaryPassword();
+  const serviceRole = createServiceRoleSupabaseClient();
+
+  const { error: updateAuthError } = await serviceRole.auth.admin.updateUserById(
+    adminId,
+    { password: temporaryPassword }
+  );
+
+  if (updateAuthError) {
+    throw new Error(updateAuthError.message);
+  }
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ must_change_password: true })
+    .eq("id", adminId)
+    .eq("role", "admin")
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error("Admin account not found.");
+  }
+
+  return { id: adminId, temporaryPassword };
+}
+
+/**
+ * Deactivates or reactivates an Admin account (`is_active`). See the
+ * migration's comment for why this ticket chose a reversible flag,
+ * enforced at login by `lib/auth.ts#signInWithUsername`, over a hard
+ * delete of the `auth.users`/`profiles` rows.
+ */
+export async function setAdminActive(
+  supabase: SupabaseClient,
+  adminId: string,
+  isActive: boolean
+): Promise<AdminAccount> {
+  await requireOwner(supabase);
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ is_active: isActive })
+    .eq("id", adminId)
+    .eq("role", "admin")
+    .select(ADMIN_ACCOUNT_COLUMNS)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error("Admin account not found.");
+  }
+
+  return data as AdminAccount;
+}
+
+/**
+ * Links (or unlinks, when `employeeId` is `null`) an Admin's `employee_id`.
+ * No existence check against an Employee table here — that table doesn't
+ * exist until ticket 07/11 (see migration comment) — so this trusts the
+ * caller (the Owner-only UI) to pass a valid id once Employees exist.
+ */
+export async function setAdminEmployeeLink(
+  supabase: SupabaseClient,
+  adminId: string,
+  employeeId: string | null
+): Promise<AdminAccount> {
+  await requireOwner(supabase);
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ employee_id: employeeId })
+    .eq("id", adminId)
+    .eq("role", "admin")
+    .select(ADMIN_ACCOUNT_COLUMNS)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error("Admin account not found.");
+  }
+
+  return data as AdminAccount;
+}
+
+/**
+ * Permanently deletes an Admin account: the `profiles` row (via the
+ * caller's own client — RLS-gated) and the underlying `auth.users` row
+ * (service-role Auth admin API, unavoidable). Offered alongside
+ * `setAdminActive` per the ticket's "deactivate or delete" wording, but
+ * the Owner-only UI defaults to deactivation (see migration comment for
+ * why); this exists for an Owner who explicitly wants the account gone.
+ */
+export async function deleteAdmin(
+  supabase: SupabaseClient,
+  adminId: string
+): Promise<void> {
+  await requireOwner(supabase);
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .delete()
+    .eq("id", adminId)
+    .eq("role", "admin")
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error("Admin account not found.");
+  }
+
+  const serviceRole = createServiceRoleSupabaseClient();
+  const { error: deleteAuthError } = await serviceRole.auth.admin.deleteUser(
+    adminId
+  );
+
+  if (deleteAuthError) {
+    throw new Error(deleteAuthError.message);
+  }
+}

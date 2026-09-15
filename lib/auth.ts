@@ -36,6 +36,8 @@ export interface Profile {
   role: "owner" | "admin";
   contact_email: string | null;
   must_change_password: boolean;
+  employee_id: string | null;
+  is_active: boolean;
 }
 
 /**
@@ -55,6 +57,15 @@ export interface Profile {
  * Server Action passes a cookie-backed client
  * (`createServerActionSupabaseClient`) instead, so the resulting session is
  * persisted across requests.
+ *
+ * Ticket 04: also enforces `is_active` (the Owner-driven "deactivate an
+ * Admin account" mechanism) at this single choke point. Supabase Auth
+ * itself has no concept of `is_active`, so a deactivated account's
+ * password still checks out at the Auth layer; we sign the session back
+ * out immediately and report the same generic error as any other login
+ * failure, so a deactivated account is indistinguishable from a wrong
+ * password (no confirmation to a departed Admin that their account still
+ * exists, just disabled).
  */
 export async function signInWithUsername(
   username: string,
@@ -69,6 +80,13 @@ export async function signInWithUsername(
   });
 
   if (error || !data.session || !data.user) {
+    throw new Error(GENERIC_LOGIN_ERROR);
+  }
+
+  const profile = await getCurrentProfile(supabase);
+
+  if (!profile || !profile.is_active) {
+    await supabase.auth.signOut();
     throw new Error(GENERIC_LOGIN_ERROR);
   }
 
@@ -98,7 +116,9 @@ export async function getCurrentProfile(
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, username, role, contact_email, must_change_password")
+    .select(
+      "id, username, role, contact_email, must_change_password, employee_id, is_active"
+    )
     .eq("id", user.id)
     .single();
 
