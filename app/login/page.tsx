@@ -1,0 +1,31 @@
+import { redirect } from "next/navigation";
+import { getCurrentProfile } from "@/lib/auth";
+import { createServerActionSupabaseClient } from "@/lib/supabase/action";
+import { LoginForm } from "./login-form";
+
+export const metadata = {
+  title: "Sign in - Emp-HR",
+};
+
+export default async function LoginPage() {
+  const supabase = await createServerActionSupabaseClient();
+  const profile = await getCurrentProfile(supabase);
+
+  if (profile) {
+    redirect("/admin");
+  }
+
+  return (
+    <div className="flex flex-1 items-center justify-center bg-zinc-50 px-6 dark:bg-black">
+      <div className="flex w-full max-w-sm flex-col gap-6">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold">Sign in</h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Owner/Admin access only. Use your username and password.
+          </p>
+        </div>
+        <LoginForm />
+      </div>
+    </div>
+  );
+}

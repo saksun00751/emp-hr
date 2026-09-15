@@ -17,6 +17,23 @@ Steps:
 
 Schema changes live as SQL files under `supabase/migrations/`, created with `npx supabase migration new <name>` and applied automatically by `supabase start` (or `npx supabase db reset` to reapply from scratch against an already-running instance).
 
+## Auth / seeding the first Owner account
+
+Owners and Admins log in with a username + password (Auth Login, not
+email — see `docs/adr/0001-supabase-auth-with-synthetic-email.md`). There is
+no sign-up UI: the first Owner account for a fresh local Supabase instance
+is created with a seed script.
+
+```bash
+npm run supabase:start   # if not already running
+npm run seed:owner -- --username=owner --password='Sup3r-Secret!' [--contact-email=owner@example.com]
+```
+
+Then visit `/login` (`npm run dev`) and sign in with that username +
+password to land on the `/admin` panel shell. Subsequent Admin accounts are
+created by an Owner (ticket 04) — this script exists only to bootstrap the
+first account.
+
 ## Testing
 
 Tests use [Vitest](https://vitest.dev). Integration tests (`tests/integration/`) hit the real local Supabase instance from the setup above — nothing is mocked, per this project's testing conventions, so **`supabase start` must be running** before `npm test` will pass.
