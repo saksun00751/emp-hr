@@ -1,7 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { GENERIC_LOGIN_ERROR, signInWithUsername } from "@/lib/auth";
+import {
+  GENERIC_LOGIN_ERROR,
+  getCurrentProfile,
+  type Profile,
+  requiresPasswordChange,
+  signInWithUsername,
+} from "@/lib/auth";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 
 export interface LoginFormState {
@@ -30,13 +36,18 @@ export async function loginAction(
 
   const supabase = await createServerActionSupabaseClient();
 
+  let profile: Profile | null = null;
   try {
     await signInWithUsername(username, password, supabase);
+    profile = await getCurrentProfile(supabase);
   } catch {
     return { error: GENERIC_LOGIN_ERROR };
   }
 
   // `redirect()` throws internally (NEXT_REDIRECT) — must happen outside
   // the try/catch above, or it would be swallowed as a login failure.
-  redirect("/admin");
+  // Ticket 03: an account with `must_change_password = true` (e.g. a
+  // freshly created Admin with a temporary password) goes straight to the
+  // forced password-change screen instead of the admin panel shell.
+  redirect(requiresPasswordChange(profile) ? "/change-password" : "/admin");
 }
