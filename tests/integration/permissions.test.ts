@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NotOwnerError } from "@/lib/admins";
 import {
+  getOwnGrants,
   hasPermission,
   listPermissionMatrix,
   setPermissionGrant,
@@ -255,5 +256,60 @@ describe("setPermissionGrant / listPermissionMatrix", () => {
       .eq("admin_id", otherOwnerId)
       .maybeSingle();
     expect(check).toBeNull();
+  });
+});
+
+describe("getOwnGrants", () => {
+  it("lets a signed-in Admin read their own grants, and only their own", async () => {
+    const ownerClient = await seedOwnerSession();
+    const adminUsername = uniqueUsername("selfread-admin");
+    const adminPassword = "Self-Read-Admin-1";
+    const adminId = await seedAdmin(adminUsername, adminPassword);
+    const otherAdminId = await seedAdmin(
+      uniqueUsername("selfread-other"),
+      "Self-Read-Other-1"
+    );
+
+    await setPermissionGrant(ownerClient, adminId, "employees", "read", true);
+    await setPermissionGrant(
+      ownerClient,
+      otherAdminId,
+      "employees",
+      "read",
+      true
+    );
+
+    const adminClient = await signInAs(adminUsername, adminPassword);
+    const ownGrants = await getOwnGrants(adminClient);
+
+    expect(ownGrants).toHaveLength(1);
+    expect(ownGrants[0]).toMatchObject({
+      admin_id: adminId,
+      resource: "employees",
+      action: "read",
+      granted: true,
+    });
+  });
+
+  it("an Owner calling getOwnGrants sees every row (permissive RLS policies OR together, and permission_grants_owner_select already grants full read)", async () => {
+    const ownerClient = await seedOwnerSession();
+    const adminId = await seedAdmin(
+      uniqueUsername("selfread-owner-check"),
+      "Self-Read-Owner-Check-1"
+    );
+    await setPermissionGrant(ownerClient, adminId, "employees", "read", true);
+
+    const ownGrants = await getOwnGrants(ownerClient);
+
+    // Not filtered down to "rows where admin_id = this Owner's id" (Owners
+    // have none) — the pre-existing owner_select policy is broader and
+    // simply wins, which is fine: an Owner is never the caller this
+    // function exists for (canPerform short-circuits Owners before ever
+    // needing their own grants), this just documents the actual RLS
+    // interaction rather than asserting a stronger guarantee that isn't
+    // there.
+    expect(
+      ownGrants.some((g) => g.admin_id === adminId && g.resource === "employees")
+    ).toBe(true);
   });
 });

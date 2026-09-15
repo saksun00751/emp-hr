@@ -107,6 +107,36 @@ export function canPerform(
   return hasPermission(profile.id, resource, action, grants);
 }
 
+/**
+ * Fetches the currently signed-in Admin's own grants (all resource x
+ * action rows that have been explicitly set for them) — what tickets
+ * 07/08/10 call before invoking `canPerform` to check the current caller's
+ * own request. Works for any signed-in Admin (not Owner-gated), since an
+ * Admin checking their own permissions isn't "viewing the permission
+ * matrix" in the Owner-UI sense — routed through the caller's own client,
+ * relying on the `permission_grants_self_select` RLS policy (migration
+ * 20260915061500_permission_grants_admin_self_select.sql), which only ever
+ * returns rows where `admin_id = auth.uid()`. This function is meant to be
+ * called for the current Admin caller — `canPerform` short-circuits Owners
+ * before they'd ever need this. (If an Owner does call it, Postgres RLS
+ * policies are permissive and OR together, so the pre-existing
+ * `permission_grants_owner_select` policy — "Owner sees everything" — wins
+ * over this narrower one; it does not return an empty array.)
+ */
+export async function getOwnGrants(
+  supabase: SupabaseClient
+): Promise<PermissionGrant[]> {
+  const { data, error } = await supabase
+    .from("permission_grants")
+    .select(PERMISSION_GRANT_COLUMNS);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []) as PermissionGrant[];
+}
+
 async function requireOwner(supabase: SupabaseClient): Promise<Profile> {
   const profile = await getCurrentProfile(supabase);
 
