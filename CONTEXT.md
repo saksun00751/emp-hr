@@ -55,6 +55,6 @@ Resource covering site-wide, non-page configuration: branding, theme, company in
 
 - Owner/Admin accounts may optionally link to an Employee record via a nullable `employee_id` — not every Admin is required to have one.
 
-## Open questions (deferred, not decided)
+## Resolved (previously open)
 
-- Initial set of Website Content pages (candidates floated: Home, About Us, Contact, Careers) — deferred to spec/ticket stage.
+- Initial set of Website Content pages: Home, About Us, Contact, Careers — settled in ticket 08, seeded as fixed rows in `supabase/migrations/20260915064000_website_content.sql`.
