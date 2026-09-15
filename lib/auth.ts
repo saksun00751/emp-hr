@@ -38,6 +38,13 @@ export interface Profile {
   must_change_password: boolean;
   employee_id: string | null;
   is_active: boolean;
+  /**
+   * Ticket 06: personal dark/light preference for the admin panel UI.
+   * `null` = no preference set yet, defer to OS-level
+   * `prefers-color-scheme` (see app/layout.tsx). Read/write lives in
+   * lib/theme.ts, not here, to keep this module focused on Auth Login.
+   */
+  theme_preference: "light" | "dark" | null;
 }
 
 /**
@@ -117,7 +124,7 @@ export async function getCurrentProfile(
   const { data: profile, error } = await supabase
     .from("profiles")
     .select(
-      "id, username, role, contact_email, must_change_password, employee_id, is_active"
+      "id, username, role, contact_email, must_change_password, employee_id, is_active, theme_preference"
     )
     .eq("id", user.id)
     .single();

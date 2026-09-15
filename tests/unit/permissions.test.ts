@@ -25,6 +25,7 @@ function makeProfile(overrides: Partial<Profile>): Profile {
     must_change_password: false,
     employee_id: null,
     is_active: true,
+    theme_preference: null,
     ...overrides,
   };
 }
