@@ -39,6 +39,14 @@ export default async function AdminPage() {
         Logged in as <span className="font-medium">{profile.username}</span>{" "}
         ({profile.role})
       </p>
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href="/admin/employees"
+          className="self-start rounded-full border border-black/[.15] px-4 py-1.5 text-sm transition-colors hover:bg-black/[.04] dark:border-white/[.2] dark:hover:bg-[#1a1a1a]"
+        >
+          Employees
+        </Link>
+      </div>
       {profile.role === "owner" && (
         <div className="flex flex-wrap gap-2">
           <Link
