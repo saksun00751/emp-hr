@@ -28,12 +28,14 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  *    second gate -- an Admin who somehow bypassed the application check
  *    (or called Supabase directly) is still denied at the database layer.
  *
- * No `PermissionDeniedError` existed elsewhere in the codebase as of this
- * ticket (tickets 04/05 throw `NotOwnerError`, which is a different,
- * narrower concept -- "you are not an Owner" vs. "you don't hold this
- * particular resource/action grant") -- this module defines and exports
- * the first one, for 07/08 to reuse if useful rather than each minting
- * their own.
+ * Defines its own `PermissionDeniedError`, distinct from `NotOwnerError`
+ * (tickets 04/05's "you are not an Owner" concept). Tickets 07
+ * (lib/employees.ts) and 08 (lib/website-content.ts) built in parallel
+ * and each independently defined the same-named class in their own
+ * module rather than importing one shared type -- functionally fine
+ * (each page only ever imports its own resource's error), but a
+ * simplification candidate for a later cleanup pass rather than this
+ * ticket's scope.
  */
 export class PermissionDeniedError extends Error {
   constructor(action: string) {
