@@ -18,7 +18,7 @@ import {
  * `npm run supabase:start`) must be running and `.env.local` populated.
  *
  * `pages`/`content_blocks` are fixed, seeded rows (migration
- * 20260915063000_website_content.sql) -- these tests read the seeded
+ * 20260915064000_website_content.sql) -- these tests read the seeded
  * "Home" page rather than creating fixtures, since there's no
  * create-a-page service function to seed with (by design, per the
  * ticket).

@@ -10,7 +10,7 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  *
  * The initial fixed page list (Home, About Us, Contact, Careers) is
  * settled and seeded directly in migration
- * `20260915063000_website_content.sql` -- see that file's comment and
+ * `20260915064000_website_content.sql` -- see that file's comment and
  * this ticket's `## Comments` section for the rationale. There is no
  * service-layer function (and no UI) for creating or deleting a page, or
  * for adding/removing a content block: both tables are fixed row sets
