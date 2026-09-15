@@ -1,5 +1,32 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Local Supabase setup
+
+This app is backed by [Supabase](https://supabase.com) (Postgres + Auth). Local development and the integration test suite both run against a **local** Supabase stack via the Supabase CLI (already a dev dependency — no separate install needed), not the hosted service.
+
+Prerequisites:
+
+- [Docker](https://docs.docker.com/get-docker/) (or a Docker-compatible runtime such as [Colima](https://github.com/abiosoft/colima)) running locally — the Supabase CLI runs Postgres, GoTrue, PostgREST, etc. as containers.
+
+Steps:
+
+1. Start the local stack: `npm run supabase:start` (first run pulls container images and can take a few minutes; subsequent runs are fast).
+2. Copy `.env.local.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` with the values printed by `supabase start` (or `npx supabase status` if it's already running).
+3. Run the app (`npm run dev`) or the test suite (`npm test`) as usual.
+4. When done, `npm run supabase:stop` shuts the local stack down.
+
+Schema changes live as SQL files under `supabase/migrations/`, created with `npx supabase migration new <name>` and applied automatically by `supabase start` (or `npx supabase db reset` to reapply from scratch against an already-running instance).
+
+## Testing
+
+Tests use [Vitest](https://vitest.dev). Integration tests (`tests/integration/`) hit the real local Supabase instance from the setup above — nothing is mocked, per this project's testing conventions, so **`supabase start` must be running** before `npm test` will pass.
+
+```bash
+npm run supabase:start   # once per session, if not already running
+npm test                 # runs once
+npm run test:watch       # watch mode
+```
+
 ## Getting Started
 
 First, run the development server:
