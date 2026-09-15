@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { createServerSupabaseClient } from "./supabase/server";
 
 /**
@@ -111,4 +112,63 @@ export async function getCurrentProfile(
 /** Ends the current session (Auth Login logout). */
 export async function signOut(supabase: SupabaseClient): Promise<void> {
   await supabase.auth.signOut();
+}
+
+/**
+ * True when this profile's account must set a new password before
+ * reaching any other admin panel screen (ticket 03: forced password
+ * change on first login — per the spec, new Admin accounts are created
+ * with a temporary password and this flag, see ticket 04). Centralized
+ * here so the login redirect, the `/admin` layout gate, and tests all
+ * agree on exactly one definition of "blocked."
+ */
+export function requiresPasswordChange(profile: Profile | null): boolean {
+  return profile?.must_change_password ?? false;
+}
+
+/**
+ * Completes the forced-password-change flow: sets a new Supabase Auth
+ * password for the currently signed-in user (the session attached to
+ * `supabase`) and clears `must_change_password` on their profile.
+ *
+ * `profiles` has no self-service update RLS policy — per the ticket 02
+ * migration, writes to it are service-role only (ADR-0003's
+ * Owner-exclusive admin-management decision, enforced at the RLS layer).
+ * So the `must_change_password` clear goes through the service-role
+ * client here, scoped to exactly `user.id` read from the caller's own,
+ * already-authenticated session — never from client-supplied input — so
+ * this can only ever clear the caller's own flag, not anyone else's.
+ *
+ * Throws if there's no signed-in user, or if Supabase Auth rejects the new
+ * password (e.g. too short).
+ */
+export async function changePassword(
+  supabase: SupabaseClient,
+  newPassword: string
+): Promise<void> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error("Not signed in.");
+  }
+
+  const { error: updateAuthError } = await supabase.auth.updateUser({
+    password: newPassword,
+  });
+
+  if (updateAuthError) {
+    throw new Error(updateAuthError.message);
+  }
+
+  const admin = createServiceRoleSupabaseClient();
+  const { error: updateProfileError } = await admin
+    .from("profiles")
+    .update({ must_change_password: false })
+    .eq("id", user.id);
+
+  if (updateProfileError) {
+    throw new Error(updateProfileError.message);
+  }
 }

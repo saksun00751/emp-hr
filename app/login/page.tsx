@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getCurrentProfile } from "@/lib/auth";
+import { getCurrentProfile, requiresPasswordChange } from "@/lib/auth";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { LoginForm } from "./login-form";
 
@@ -12,7 +12,7 @@ export default async function LoginPage() {
   const profile = await getCurrentProfile(supabase);
 
   if (profile) {
-    redirect("/admin");
+    redirect(requiresPasswordChange(profile) ? "/change-password" : "/admin");
   }
 
   return (
