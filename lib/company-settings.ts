@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { canPerform, getOwnGrants } from "./permissions";
-import { getCurrentProfile } from "./auth";
+import { requirePermission as requireResourcePermission } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
+
+export { PermissionDeniedError } from "./permissions";
 
 /**
  * Ticket 10: Company Settings (branding + theme config) -- the singleton,
@@ -13,13 +14,8 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  * pattern exactly:
  *
  * 1. Application code: every exported function here calls
- *    `requirePermission`, which reads the caller's own profile
- *    (`getCurrentProfile`) and their own grants (`getOwnGrants`, the
- *    ticket-05-prefactor read added specifically so 07/08/10 could each
- *    check "does *this* caller have permission on their own request"), and
- *    calls `canPerform(profile, "company_settings", action, grants)` --
- *    the exact resource name from `RESOURCES` in lib/permissions.ts, kept
- *    entirely distinct from `"website_content"`. Denies by throwing
+ *    `requirePermission` (lib/permissions.ts — shared across all three
+ *    gated resources) with `"company_settings"`. Denies by throwing
  *    `PermissionDeniedError`.
  * 2. RLS: both functions route their `company_settings` reads/writes
  *    through the *caller's own* authenticated client (never a service-role
@@ -28,22 +24,17 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  *    second gate -- an Admin who somehow bypassed the application check
  *    (or called Supabase directly) is still denied at the database layer.
  *
- * Defines its own `PermissionDeniedError`, distinct from `NotOwnerError`
- * (tickets 04/05's "you are not an Owner" concept). Tickets 07
- * (lib/employees.ts) and 08 (lib/website-content.ts) built in parallel
- * and each independently defined the same-named class in their own
- * module rather than importing one shared type -- functionally fine
- * (each page only ever imports its own resource's error), but a
- * simplification candidate for a later cleanup pass rather than this
- * ticket's scope.
+ * `PermissionDeniedError` is re-exported from lib/permissions.ts, not
+ * defined here. **Post-code-review fix**: this module, `lib/employees.ts`,
+ * and `lib/website-content.ts` were built concurrently and each
+ * originally defined its own same-named class independently, which had
+ * already drifted (different constructor signatures) and made
+ * `instanceof PermissionDeniedError` silently return `false` across
+ * module boundaries. Consolidated into one shared class + one shared
+ * `requirePermission` gate in lib/permissions.ts; each module re-exports
+ * the class so existing `import { PermissionDeniedError } from
+ * "@/lib/company-settings"` call sites are unaffected.
  */
-export class PermissionDeniedError extends Error {
-  constructor(action: string) {
-    super(`You do not have permission to ${action} Company Settings.`);
-    this.name = "PermissionDeniedError";
-  }
-}
-
 export interface CompanySettings {
   id: number;
   company_name: string;
@@ -56,18 +47,8 @@ export interface CompanySettings {
 const COMPANY_SETTINGS_COLUMNS =
   "id, company_name, logo_url, theme_primary_color, theme_secondary_color, updated_at";
 
-async function requirePermission(
-  supabase: SupabaseClient,
-  action: "read" | "update"
-) {
-  const profile = await getCurrentProfile(supabase);
-  const grants = profile ? await getOwnGrants(supabase) : [];
-
-  if (!canPerform(profile, "company_settings", action, grants)) {
-    throw new PermissionDeniedError(action);
-  }
-
-  return profile;
+function requirePermission(supabase: SupabaseClient, action: "read" | "update") {
+  return requireResourcePermission(supabase, "company_settings", action);
 }
 
 /**

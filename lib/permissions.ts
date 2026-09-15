@@ -137,6 +137,49 @@ export async function getOwnGrants(
   return (data ?? []) as PermissionGrant[];
 }
 
+/**
+ * Thrown by `requirePermission` below when the caller lacks the grant for
+ * a resource/action. One shared class for all three permission-matrix-
+ * gated resources (Employees, Website Content, Company Settings) — a
+ * post-hoc fix for a code-review finding: each resource module originally
+ * defined its own same-named `PermissionDeniedError` class independently,
+ * which had already drifted (different constructor signatures) and meant
+ * `instanceof PermissionDeniedError` silently returned `false` across
+ * module boundaries instead of erroring. Each resource module re-exports
+ * this one class, so existing `import { PermissionDeniedError } from
+ * "@/lib/employees"` (etc.) call sites are unaffected.
+ */
+export class PermissionDeniedError extends Error {
+  constructor(resource: Resource, action: Action) {
+    super(`You do not have permission to ${action} ${resource}.`);
+    this.name = "PermissionDeniedError";
+  }
+}
+
+/**
+ * The shared gate every resource module's CRUD calls before touching its
+ * table: reads the caller's profile + (for an Admin) their own grants,
+ * and throws `PermissionDeniedError` if `canPerform` denies. Consolidates
+ * what `lib/employees.ts`'s `requireCan`, `lib/website-content.ts`'s
+ * `requireGrant`, and `lib/company-settings.ts`'s `requirePermission` each
+ * reimplemented identically — same fix as the shared error class above.
+ */
+export async function requirePermission(
+  supabase: SupabaseClient,
+  resource: Resource,
+  action: Action
+): Promise<Profile | null> {
+  const profile = await getCurrentProfile(supabase);
+  const grants =
+    profile && profile.role !== "owner" ? await getOwnGrants(supabase) : [];
+
+  if (!canPerform(profile, resource, action, grants)) {
+    throw new PermissionDeniedError(resource, action);
+  }
+
+  return profile;
+}
+
 async function requireOwner(supabase: SupabaseClient): Promise<Profile> {
   const profile = await getCurrentProfile(supabase);
 

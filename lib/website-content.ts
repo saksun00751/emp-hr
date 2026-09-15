@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { canPerform, getOwnGrants } from "./permissions";
-import { getCurrentProfile } from "./auth";
+import { requirePermission } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
+
+export { PermissionDeniedError } from "./permissions";
 
 /**
  * Ticket 08: Website Content editing (admin side). CONTEXT.md: "Website
@@ -21,10 +22,10 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  * Enforcement follows tickets 04/05/05-prefactor's now-established
  * two-layer pattern exactly:
  *
- * 1. Application code: every exported function here fetches the caller's
- *    profile + own grants and calls `canPerform(profile, "website_content",
- *    <action>, grants)` before touching the database, throwing
- *    `PermissionDeniedError` if denied.
+ * 1. Application code: every exported function here calls
+ *    `requirePermission` (lib/permissions.ts — shared across all three
+ *    gated resources) with `"website_content"` before touching the
+ *    database, throwing `PermissionDeniedError` if denied.
  * 2. RLS: every query below runs on the *caller's own* authenticated
  *    client (never a service-role client), so the `pages_read` /
  *    `content_blocks_read` / `content_blocks_update` policies (same
@@ -41,13 +42,6 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  * see that function's own docstring for why an unauthenticated visitor is
  * a legitimately different case from every function above it.
  */
-
-export class PermissionDeniedError extends Error {
-  constructor(action: string, resource: string = "website_content") {
-    super(`You do not have permission to ${action} ${resource}.`);
-    this.name = "PermissionDeniedError";
-  }
-}
 
 export interface Page {
   id: string;
@@ -72,16 +66,8 @@ export interface PageWithBlocks extends Page {
 const PAGE_COLUMNS = "id, slug, title, sort_order";
 const CONTENT_BLOCK_COLUMNS = "id, page_id, block_type, position, content, updated_at";
 
-async function requireGrant(
-  supabase: SupabaseClient,
-  action: "read" | "update"
-) {
-  const profile = await getCurrentProfile(supabase);
-  const grants = profile ? await getOwnGrants(supabase) : [];
-
-  if (!canPerform(profile, "website_content", action, grants)) {
-    throw new PermissionDeniedError(action);
-  }
+function requireGrant(supabase: SupabaseClient, action: "read" | "update") {
+  return requirePermission(supabase, "website_content", action);
 }
 
 /**

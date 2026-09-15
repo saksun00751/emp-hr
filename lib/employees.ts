@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { canPerform, getOwnGrants, type Action } from "./permissions";
-import { getCurrentProfile, type Profile } from "./auth";
+import { requirePermission, type Action } from "./permissions";
+import type { Profile } from "./auth";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
+
+export { PermissionDeniedError } from "./permissions";
 
 /**
  * Ticket 07: Employee CRUD — the first resource actually gated *by* the
@@ -14,11 +16,12 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  * first, and RLS policies on the underlying tables enforce the same rule
  * as a second layer — the service layer is not the only gate"):
  *
- * 1. Application code: every exported function here calls `requireCan`
- *    first, which reads the caller's own profile + grants and calls
- *    `canPerform` (lib/permissions.ts, ticket 05) before touching the
- *    database at all. A denial throws `PermissionDeniedError`.
- * 2. RLS: `requireCan`'s own read of `permission_grants` — and
+ * 1. Application code: every exported function here calls
+ *    `requirePermission` (lib/permissions.ts — shared across all three
+ *    gated resources, see that module for why) first, which reads the
+ *    caller's own profile + grants and calls `canPerform` before touching
+ *    the database at all. A denial throws `PermissionDeniedError`.
+ * 2. RLS: `requirePermission`'s own read of `permission_grants` — and
  *    `listEmployees`/`getEmployee` below — go through the *caller's own*
  *    authenticated client, so the `employees_select` policy (migration
  *    20260915063000_employee_crud.sql, "requires `employees:read`") is a
@@ -28,7 +31,7 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  *
  * `createEmployee`/`updateEmployee`/`deleteEmployee` are different: they
  * perform the actual write through the **service-role client**, once
- * `requireCan` has already authorized the specific action via the
+ * `requirePermission` has already authorized the specific action via the
  * caller's own session. This isn't a shortcut — it's forced by a genuine
  * Postgres RLS behavior that isn't obvious up front: UPDATE and DELETE
  * both require the target row to also be visible under the table's
@@ -51,46 +54,13 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  * `employees_update`'s WITH CHECK if they lack the grant, or by the same
  * SELECT-visibility quirk if they have the action grant but not `read` —
  * either way, denied). The service-role client only appears here *after*
- * `requireCan` has independently re-derived the same allow/deny decision
- * RLS would make, mirroring `lib/admins.ts`'s precedent of using
+ * `requirePermission` has independently re-derived the same allow/deny
+ * decision RLS would make, mirroring `lib/admins.ts`'s precedent of using
  * service-role for the specific operations RLS categorically can't
  * reach — this is one of those operations, just not an Auth-API one.
  */
-export class PermissionDeniedError extends Error {
-  constructor(action: Action) {
-    super(`You do not have permission to ${action} Employees.`);
-    this.name = "PermissionDeniedError";
-  }
-}
-
-/**
- * Reads the caller's own profile + (for an Admin) their own
- * `permission_grants` rows, and checks `canPerform` for the `employees`
- * resource. Throws `PermissionDeniedError` before any Employee-table query
- * runs if denied — application-level gate #1.
- *
- * Only fetches grants for an Admin: an Owner's request never needs them
- * (`canPerform` short-circuits `profile.role === "owner"` before ever
- * consulting `grants`), so skipping `getOwnGrants` for Owners avoids a
- * pointless round trip.
- */
-async function requireCan(
-  supabase: SupabaseClient,
-  action: Action
-): Promise<Profile> {
-  const profile = await getCurrentProfile(supabase);
-
-  if (!profile) {
-    throw new PermissionDeniedError(action);
-  }
-
-  const grants = profile.role === "owner" ? [] : await getOwnGrants(supabase);
-
-  if (!canPerform(profile, "employees", action, grants)) {
-    throw new PermissionDeniedError(action);
-  }
-
-  return profile;
+function requireCan(supabase: SupabaseClient, action: Action) {
+  return requirePermission(supabase, "employees", action);
 }
 
 export interface Employee {
