@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
+import { headers } from "next/headers";
 import "./globals.css";
 import { getCurrentProfile } from "@/lib/auth";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
@@ -35,20 +36,39 @@ export const metadata: Metadata = {
  * fallback, per CONTEXT.md's "no preference set / use system default"
  * decision, rather than silently defaulting everyone to light.
  *
- * This is the app's one root layout — there is no separate public-site
- * layout yet (tickets 08/09 build the public website). Per the spec,
- * dark mode is admin-panel-only and the public site must always render
- * light; this layout doesn't special-case that distinction, since there's
- * nothing to distinguish yet — a visitor to a future public route simply
- * has no `profiles` row either, so `storedPreference` is `null` for them
- * too and they get the same OS-driven fallback as any other unauthenticated
- * request. Enforcing "public site is always light regardless of OS
- * preference" is ticket 09's job, not this one's.
+ * This is still the app's one root layout — ticket 09 (public website
+ * rendering) did NOT split this into multiple root layouts, on purpose.
+ * Instead it resolved the "public site must always render light,
+ * regardless of OS preference" requirement with a more surgical fix:
+ * `proxy.ts` (Next.js 16's renamed `middleware.ts`) tags every request to
+ * one of the four fixed public routes (/, /about-us, /contact, /careers)
+ * with an `x-public-route` request header, and this layout reads it via
+ * `headers()` below to skip BOTH dark-mode paths for that request:
+ *
+ * 1. The `theme_preference` lookup above is skipped entirely for a public
+ *    route, so `themeClass` stays `""` (light) no matter what account, if
+ *    any, happens to be signed in on that browser.
+ * 2. The `beforeInteractive` OS-fallback script is not rendered at all
+ *    for a public route, so a visitor's OS `prefers-color-scheme: dark`
+ *    never adds `.dark` to `<html>` client-side either — closing the
+ *    exact gap this docstring used to call out as "ticket 09's job."
+ *
+ * See `proxy.ts`'s docstring and this ticket's `## Comments` in
+ * .scratch/hr-back-office/issues/09-public-website-rendering.md for the
+ * full rationale, including why a proxy-set header was chosen over
+ * restructuring this file into multiple root layouts (lower risk: the
+ * existing auth-based resolution for /login, /admin/*, /change-password
+ * below is untouched, just short-circuited for the four public paths).
  */
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const supabase = await createServerActionSupabaseClient();
-  const profile = await getCurrentProfile(supabase);
-  const storedPreference = profile?.theme_preference ?? null;
+  const isPublicRoute = (await headers()).get("x-public-route") === "1";
+
+  let storedPreference: "light" | "dark" | null = null;
+  if (!isPublicRoute) {
+    const supabase = await createServerActionSupabaseClient();
+    const profile = await getCurrentProfile(supabase);
+    storedPreference = profile?.theme_preference ?? null;
+  }
   const themeClass = storedPreference === "dark" ? "dark" : "";
 
   return (
@@ -57,7 +77,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased ${themeClass}`}
     >
       <body className="min-h-full flex flex-col">
-        {storedPreference === null && (
+        {!isPublicRoute && storedPreference === null && (
           <Script
             id="theme-system-fallback"
             strategy="beforeInteractive"

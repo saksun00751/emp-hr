@@ -5,9 +5,12 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   getPageWithBlocks,
+  getPublicPageBySlug,
   listPages,
   PermissionDeniedError,
+  PUBLIC_PAGE_SLUGS,
   updateContentBlock,
+  type PublicPageSlug,
 } from "@/lib/website-content";
 
 /**
@@ -320,6 +323,100 @@ describe("updateContentBlock", () => {
     const { data: updateData } = await adminClient
       .from("content_blocks")
       .update({ content: "attempted" })
+      .eq("id", block.id)
+      .select();
+    expect(updateData ?? []).toHaveLength(0);
+
+    const serviceRole = createServiceRoleSupabaseClient();
+    const { data: persisted } = await serviceRole
+      .from("content_blocks")
+      .select("content")
+      .eq("id", block.id)
+      .single();
+    expect(persisted?.content).toBe(originalContent);
+  });
+});
+
+/**
+ * Ticket 09 integration tests: public/anonymous access to Website
+ * Content. `getPublicPageBySlug` takes no client/session at all (see its
+ * docstring in lib/website-content.ts for why -- it must work identically
+ * whether or not the calling browser happens to carry a signed-in
+ * Owner/Admin session), so these tests call it directly rather than
+ * constructing a caller client. Separately, the raw-`select()` tests
+ * below use a genuinely anonymous (`anon`-role) client -- exactly what an
+ * unauthenticated site visitor's request looks like at the RLS layer --
+ * to prove the new `pages_public_read` / `content_blocks_public_read`
+ * policies (migration 20260915080000_public_website_content_access.sql)
+ * exist and are scoped to `select` only, as a second, independent line of
+ * defense even though `getPublicPageBySlug` itself bypasses RLS via the
+ * service-role client.
+ */
+describe("getPublicPageBySlug", () => {
+  it.each(PUBLIC_PAGE_SLUGS)(
+    "resolves the %s page and its blocks with no caller/session at all",
+    async (slug) => {
+      const page = await getPublicPageBySlug(slug);
+
+      expect(page?.slug).toBe(slug);
+      expect(page?.blocks.length).toBeGreaterThan(0);
+    }
+  );
+
+  it("does not require website_content:read -- an Admin with no grants at all still sees the public page content, unlike listPages/getPageWithBlocks", async () => {
+    const adminUsername = uniqueUsername("visitor-like-admin");
+    const adminPassword = "Visitor-Password-1";
+    await seedAdmin(adminUsername, adminPassword);
+    // Sign in as this no-grants Admin, purely to prove the *ambient*
+    // session has no bearing on the result: getPublicPageBySlug takes no
+    // client/session parameter at all, so there is nothing for this
+    // session to influence even if it were somehow picked up.
+    await signInAs(adminUsername, adminPassword);
+
+    // Contrast with listPages/getPageWithBlocks, which reject this exact
+    // account with PermissionDeniedError (see the earlier describe block).
+    const page = await getPublicPageBySlug("home");
+    expect(page?.slug).toBe("home");
+  });
+
+  it("only ever resolves one of the four fixed public slugs -- an arbitrary/unexpected slug value returns null, not a lookup of some other row", async () => {
+    const result = await getPublicPageBySlug(
+      "not-a-real-page" as PublicPageSlug
+    );
+
+    expect(result).toBeNull();
+  });
+
+  it("exposes nothing beyond the four fixed pages/blocks -- an anonymous client's raw select() over pages/content_blocks returns exactly the seeded rows, not an unbounded table", async () => {
+    const anonClient = createServerSupabaseClient();
+
+    const { data: rawPages, error: pagesError } = await anonClient
+      .from("pages")
+      .select("slug");
+    expect(pagesError).toBeNull();
+    expect((rawPages ?? []).map((p) => p.slug).sort()).toEqual(
+      [...PUBLIC_PAGE_SLUGS].sort()
+    );
+
+    const serviceRole = createServiceRoleSupabaseClient();
+    const { data: allBlocks } = await serviceRole
+      .from("content_blocks")
+      .select("id");
+    const { data: rawBlocks, error: blocksError } = await anonClient
+      .from("content_blocks")
+      .select("id");
+    expect(blocksError).toBeNull();
+    expect((rawBlocks ?? []).length).toBe((allBlocks ?? []).length);
+  });
+
+  it("an anonymous client still cannot update a content block -- the public anon RLS policy only granted select, not update", async () => {
+    const anonClient = createServerSupabaseClient();
+    const { block } = await getHomePageAndBlock();
+    const originalContent = block.content;
+
+    const { data: updateData } = await anonClient
+      .from("content_blocks")
+      .update({ content: "should not persist (anon)" })
       .eq("id", block.id)
       .select();
     expect(updateData ?? []).toHaveLength(0);

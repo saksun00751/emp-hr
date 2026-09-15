@@ -35,6 +35,11 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  * ticket resolved that "your call" by applying the spec's uniform
  * enforcement rule to the whole resource rather than carving out an
  * exception for page metadata.
+ *
+ * Ticket 09 adds one exception to the pattern above: `getPublicPageBySlug`,
+ * for the public-facing site, which has no `requireGrant` call at all --
+ * see that function's own docstring for why an unauthenticated visitor is
+ * a legitimately different case from every function above it.
  */
 
 export class PermissionDeniedError extends Error {
@@ -107,12 +112,99 @@ export async function getPageWithBlocks(
   pageId: string
 ): Promise<PageWithBlocks | null> {
   await requireGrant(supabase, "read");
+  return fetchPageAndBlocks(supabase, { id: pageId });
+}
 
-  const { data: page, error: pageError } = await supabase
-    .from("pages")
-    .select(PAGE_COLUMNS)
-    .eq("id", pageId)
-    .maybeSingle();
+/**
+ * Ticket 09: Public website rendering (CONTEXT.md user story 26: "As a
+ * visitor to the public website, I want to see the current published
+ * content of each page"). A site visitor is not an Owner or an Admin at
+ * all -- there is no `profiles` row, no session, and therefore no
+ * permission-matrix grant to check for them. Unlike every other function
+ * in this module, this one deliberately does NOT call `requireGrant`:
+ * `website_content:read` is the correct gate for the *admin* read path
+ * (an Admin browsing /admin/website-content), but applying it here would
+ * mean a visitor needs to be a granted Admin just to view the public
+ * site, which is backwards -- published Website Content is meant to be
+ * public by definition.
+ *
+ * Unlike every other function in this module, this one takes no
+ * `supabase` client parameter and routes its query through the
+ * **service-role client** instead of the caller's own. That's a
+ * deliberate difference from `updateContentBlock`'s service-role usage
+ * (which only runs *after* `requireGrant` has already authorized the
+ * caller): here there is no caller identity to authorize in the first
+ * place, and there must not be one -- a real site visitor's request has
+ * no session, but a signed-in Owner/Admin browsing the public site in
+ * another tab of the same browser *would* carry one, and Postgres RLS
+ * evaluates such a request as the `authenticated` role, not `anon`. If
+ * this function ran on the caller's own client, an Admin without
+ * `website_content:read` would see an empty page on the public site
+ * despite the intent that anyone -- authenticated or not -- can view it.
+ * Routing through the service-role client sidesteps that entirely: the
+ * result never depends on who (if anyone) happens to be signed in.
+ *
+ * Two deliberate narrowing choices keep this from becoming a general
+ * "read anything" escape hatch, per this ticket's testing instructions:
+ *
+ * 1. `slug` is typed to `PublicPageSlug`, the fixed four-page list settled
+ *    in ticket 08 (Home/About Us/Contact/Careers) -- not an arbitrary
+ *    string -- and re-checked at runtime below, so this function can only
+ *    ever resolve one of those four rows, never some future/unexpected
+ *    page.
+ * 2. It returns exactly the same shape (`PageWithBlocks`, the same column
+ *    allowlists) as the gated `getPageWithBlocks`, so there's no risk of
+ *    it accidentally selecting extra columns admin-only screens don't
+ *    already show.
+ *
+ * A matching RLS layer is added anyway, even though this function's own
+ * service-role query bypasses RLS -- `pages`/`content_blocks`'s existing
+ * policies only grant `select` to the `authenticated` role, which would
+ * still incorrectly deny a genuinely anonymous request that reached
+ * Postgres some other way (directly against Supabase's REST API, a future
+ * API surface, a test exercising RLS directly). Migration
+ * `20260915080000_public_website_content_access.sql` adds an `anon`-role
+ * `select` policy to both tables so that layer agrees with this one. See
+ * that migration's comment for why granting it unconditionally is still
+ * safe (both tables only ever hold the fixed, pre-seeded rows from ticket
+ * 08 -- nothing else exists in them to expose).
+ */
+export const PUBLIC_PAGE_SLUGS = [
+  "home",
+  "about-us",
+  "contact",
+  "careers",
+] as const;
+
+export type PublicPageSlug = (typeof PUBLIC_PAGE_SLUGS)[number];
+
+export async function getPublicPageBySlug(
+  slug: PublicPageSlug
+): Promise<PageWithBlocks | null> {
+  if (!PUBLIC_PAGE_SLUGS.includes(slug)) {
+    return null;
+  }
+
+  const serviceRole = createServiceRoleSupabaseClient();
+  return fetchPageAndBlocks(serviceRole, { slug });
+}
+
+/**
+ * Shared row-fetching logic behind both `getPageWithBlocks` (permission-
+ * gated, admin side) and `getPublicPageBySlug` (ungated, public side) --
+ * the only difference between the two call sites is which permission
+ * check (if any) runs before this, and whether the lookup is by `id` or
+ * `slug`. Not exported: every caller outside this module must go through
+ * one of the two gated entry points above.
+ */
+async function fetchPageAndBlocks(
+  supabase: SupabaseClient,
+  match: { id: string } | { slug: string }
+): Promise<PageWithBlocks | null> {
+  const query = supabase.from("pages").select(PAGE_COLUMNS);
+  const { data: page, error: pageError } = await (
+    "id" in match ? query.eq("id", match.id) : query.eq("slug", match.slug)
+  ).maybeSingle();
 
   if (pageError) {
     throw new Error(pageError.message);
@@ -125,7 +217,7 @@ export async function getPageWithBlocks(
   const { data: blocks, error: blocksError } = await supabase
     .from("content_blocks")
     .select(CONTENT_BLOCK_COLUMNS)
-    .eq("page_id", pageId)
+    .eq("page_id", (page as Page).id)
     .order("position", { ascending: true });
 
   if (blocksError) {
