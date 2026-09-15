@@ -390,13 +390,25 @@ describe("setAdminEmployeeLink", () => {
       "Admin-Password-1"
     );
 
-    const fakeEmployeeId = crypto.randomUUID();
+    // A real Employee row, not a fake UUID: ticket 07 added
+    // profiles.employee_id's FK constraint (public.employees didn't exist
+    // yet when this test was first written).
+    const serviceRole = createServiceRoleSupabaseClient();
+    const { data: employee, error: employeeError } = await serviceRole
+      .from("employees")
+      .insert({ name: "Link Test Employee", position: "Engineer" })
+      .select("id")
+      .single();
+    if (employeeError || !employee) {
+      throw employeeError ?? new Error("Failed to seed test Employee");
+    }
+
     const linked = await setAdminEmployeeLink(
       ownerClient,
       adminId,
-      fakeEmployeeId
+      employee.id
     );
-    expect(linked.employee_id).toBe(fakeEmployeeId);
+    expect(linked.employee_id).toBe(employee.id);
 
     const unlinked = await setAdminEmployeeLink(ownerClient, adminId, null);
     expect(unlinked.employee_id).toBeNull();
