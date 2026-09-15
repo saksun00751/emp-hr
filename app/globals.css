@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/*
+ * Ticket 06: dark mode is a manual per-account toggle (persisted via
+ * `profiles.theme_preference`, see lib/theme.ts), not purely OS-driven, so
+ * Tailwind v4's default `dark:` variant -- which keys off
+ * `prefers-color-scheme` only -- is overridden here to key off a `.dark`
+ * class on `<html>` instead (Tailwind v4's documented class-based
+ * strategy: https://tailwindcss.com/docs/dark-mode). See app/layout.tsx
+ * for how that class gets there: rendered server-side from the signed-in
+ * account's stored preference when one exists, or (no preference stored
+ * yet) added client-side from `prefers-color-scheme` by a small inline
+ * script before first paint -- so "no preference set" still means
+ * "matches your OS," per CONTEXT.md's Theming decision.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -12,11 +27,9 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
 }
 
 body {
