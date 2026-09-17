@@ -44,7 +44,7 @@ A company-owned car tracked for brand, model, license plate (unique), tax-sticke
 _Avoid_: Company Car (same concept; Vehicle is the canonical term, matching the resource key)
 
 **Vehicle Assignment**:
-The single current Employee a Vehicle is issued to, held as a nullable pointer on the Vehicle record itself — not on the Employee. At most one Employee per Vehicle and at most one Vehicle per Employee at any given time. Reassigning requires unassigning the previous Employee first (an explicit error, never an automatic swap); no history of past assignments is kept, only the current one — see ADR-0005.
+The single current Employee a Vehicle is issued to, held as a nullable pointer on the Vehicle record itself — not on the Employee. At most one Employee per Vehicle and at most one Vehicle per Employee at any given time. Moving a Vehicle from one Employee straight to another is a single-step overwrite; the rule that requires an explicit unassign first — never an automatic swap — only kicks in when the *target* Employee already holds a *different* Vehicle. No history of past assignments is kept, only the current one — see ADR-0005.
 _Avoid_: Vehicle history, assignment log (both imply persisted history, which doesn't exist)
 
 ## Decisions log (pending ADRs)

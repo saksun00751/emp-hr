@@ -267,6 +267,9 @@ export async function assignVehicle(
     if (error?.code === "23505") {
       throw new Error("พนักงานคนนี้มีรถคันอื่นผูกอยู่แล้ว กรุณาเลิกผูกคันเดิมก่อน");
     }
+    if (error?.code === "23503") {
+      throw new Error("ไม่พบพนักงานที่เลือก");
+    }
     throw new Error(error?.message ?? "ไม่พบรถคันนี้");
   }
 

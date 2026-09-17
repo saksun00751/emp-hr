@@ -335,6 +335,15 @@ describe("assignVehicle / unassignVehicle", () => {
     await expect(getAssignedVehicleForEmployee(admin, personId)).resolves.toBeNull();
   });
 
+  it("rejects assigning a Vehicle to a non-existent Employee id with a friendly error", async () => {
+    const owner = await ownerClient();
+    const vehicle = await createVehicle(owner, minimalInput());
+
+    await expect(
+      assignVehicle(owner, vehicle.id, "00000000-0000-0000-0000-000000000000")
+    ).rejects.toThrow("ไม่พบพนักงานที่เลือก");
+  });
+
   it("denies an Admin without vehicles:update from assigning a Vehicle", async () => {
     const owner = await ownerClient();
     const vehicle = await createVehicle(owner, minimalInput());
