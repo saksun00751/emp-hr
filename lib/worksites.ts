@@ -81,7 +81,11 @@ function requireWorksiteFields(input: CreateWorksiteInput) {
     );
   }
 
-  if (input.radiusMeters < MIN_RADIUS_METERS || input.radiusMeters > MAX_RADIUS_METERS) {
+  if (
+    !Number.isFinite(input.radiusMeters) ||
+    input.radiusMeters < MIN_RADIUS_METERS ||
+    input.radiusMeters > MAX_RADIUS_METERS
+  ) {
     throw new Error(`กรุณากรอกรัศมีระหว่าง ${MIN_RADIUS_METERS}-${MAX_RADIUS_METERS} เมตร`);
   }
 
@@ -193,12 +197,17 @@ export async function retireWorksite(supabase: SupabaseClient, id: string): Prom
   await requireCan(supabase, "delete");
 
   const serviceRole = createServiceRoleSupabaseClient();
-  const { error } = await serviceRole
+  const { data, error } = await serviceRole
     .from("worksites")
     .update({ is_active: false, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     throw new Error(error.message);
+  }
+  if (!data) {
+    throw new Error("ไม่พบไซต์งานนี้");
   }
 }

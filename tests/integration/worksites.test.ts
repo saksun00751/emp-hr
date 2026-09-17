@@ -151,6 +151,13 @@ describe("createWorksite", () => {
       "กรุณากรอกชื่อไซต์งาน"
     );
   });
+
+  it("rejects a NaN radius", async () => {
+    const owner = await ownerClient();
+    await expect(createWorksite(owner, minimalInput({ radiusMeters: NaN }))).rejects.toThrow(
+      "กรุณากรอกรัศมีระหว่าง 10-5000 เมตร"
+    );
+  });
 });
 
 describe("listWorksites / getWorksite", () => {
@@ -240,5 +247,12 @@ describe("retireWorksite", () => {
     await retireWorksite(owner, worksite.id);
     const worksites = await listWorksites(owner);
     expect(worksites.some((w) => w.id === worksite.id)).toBe(false);
+  });
+
+  it("rejects retiring a non-existent worksite id", async () => {
+    const owner = await ownerClient();
+    await expect(
+      retireWorksite(owner, "00000000-0000-0000-0000-000000000000")
+    ).rejects.toThrow("ไม่พบไซต์งานนี้");
   });
 });
