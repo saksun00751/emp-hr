@@ -147,4 +147,12 @@ describe("canPerform", () => {
   it("denies when there is no signed-in profile at all", () => {
     expect(canPerform(null, "employees", "read", [])).toBe(false);
   });
+
+  it("denies inactive and forced-password-change accounts", () => {
+    const grants: PermissionGrant[] = [
+      { admin_id: adminId, resource: "employees", action: "read", granted: true },
+    ];
+    expect(canPerform(makeProfile({ is_active: false }), "employees", "read", grants)).toBe(false);
+    expect(canPerform(makeProfile({ must_change_password: true }), "employees", "read", grants)).toBe(false);
+  });
 });

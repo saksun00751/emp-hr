@@ -42,8 +42,8 @@ export default async function CompanySettingsPage() {
   } catch (err) {
     if (err instanceof PermissionDeniedError) {
       return (
-        <div className="flex flex-1 flex-col gap-4 bg-zinc-50 px-6 py-10 dark:bg-black">
-          <h1 className="text-2xl font-semibold">Company Settings</h1>
+        <div className="flex flex-1 flex-col gap-4 px-5 py-7 lg:px-8 lg:py-9">
+          <h1 className="text-3xl font-semibold tracking-tight">Company Settings</h1>
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">
             You do not have permission to view Company Settings. Ask an
             Owner to grant you access.
@@ -58,19 +58,19 @@ export default async function CompanySettingsPage() {
   const canUpdate = canPerform(profile, "company_settings", "update", grants);
 
   return (
-    <div className="flex flex-1 flex-col gap-6 bg-zinc-50 px-6 py-10 dark:bg-black">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Company Settings</h1>
+    <div className="flex flex-1 flex-col gap-7 px-5 py-7 lg:px-8 lg:py-9">
+      <div className="flex flex-col gap-2 border-b border-slate-200 pb-6 dark:border-slate-800">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600 dark:text-blue-400">Configuration</p>
+        <h1 className="text-3xl font-semibold tracking-tight">Company settings</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Site-wide branding and theme configuration, distinct from
-          Website Content&apos;s per-page blocks.
+          Manage the company identity used across the HR workspace.
         </p>
       </div>
 
       {canUpdate ? (
         <CompanySettingsForm settings={settings} />
       ) : (
-        <dl className="flex w-full max-w-sm flex-col gap-3 text-sm">
+        <dl className="grid w-full max-w-2xl gap-3 sm:grid-cols-2">
           <div>
             <dt className="font-medium">Company name</dt>
             <dd className="text-zinc-600 dark:text-zinc-400">

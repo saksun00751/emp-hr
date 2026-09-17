@@ -37,6 +37,7 @@ export const RESOURCES = [
   "employees",
   "website_content",
   "company_settings",
+  "departments",
 ] as const;
 
 export const ACTIONS = ["create", "read", "update", "delete"] as const;
@@ -96,7 +97,7 @@ export function canPerform(
   action: Action,
   grants: readonly PermissionGrant[]
 ): boolean {
-  if (!profile) {
+  if (!profile || !profile.is_active || profile.must_change_password) {
     return false;
   }
 
@@ -156,6 +157,13 @@ export class PermissionDeniedError extends Error {
   }
 }
 
+export class PasswordChangeRequiredError extends Error {
+  constructor() {
+    super("You must change your temporary password before continuing.");
+    this.name = "PasswordChangeRequiredError";
+  }
+}
+
 /**
  * The shared gate every resource module's CRUD calls before touching its
  * table: reads the caller's profile + (for an Admin) their own grants,
@@ -170,6 +178,9 @@ export async function requirePermission(
   action: Action
 ): Promise<Profile | null> {
   const profile = await getCurrentProfile(supabase);
+  if (profile?.must_change_password) {
+    throw new PasswordChangeRequiredError();
+  }
   const grants =
     profile && profile.role !== "owner" ? await getOwnGrants(supabase) : [];
 

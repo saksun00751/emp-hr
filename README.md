@@ -2,7 +2,33 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Local Supabase setup
 
-This app is backed by [Supabase](https://supabase.com) (Postgres + Auth). Local development and the integration test suite both run against a **local** Supabase stack via the Supabase CLI (already a dev dependency — no separate install needed), not the hosted service.
+This app is backed by [Supabase](https://supabase.com) (Postgres + Auth). The application can use a hosted or local project through `.env.local`. Integration tests use a separate **local** Supabase stack configured in `.env.test.local`.
+
+The application reads and writes actual Postgres records; local Supabase is a real database, not a mock. Check the configured connection without changing any data:
+
+```bash
+npm run db:check
+```
+
+The check verifies the six application tables and anonymous access to the four public pages. It prints row counts, never credentials or employee records. This verifies connectivity, not every permission or application operation.
+
+### Using a hosted Supabase project
+
+The same application clients also support a hosted project. Set these values in `.env.local` (and in your hosting environment before building):
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_PROJECT_PUBLIC_KEY
+SUPABASE_SERVICE_ROLE_KEY=YOUR_PROJECT_SERVER_SECRET_KEY
+```
+
+Use the project's public anon/publishable key for the public key and its server-only service-role/secret key for the server key. Never put the server key in a `NEXT_PUBLIC_` variable or commit `.env.local`.
+
+Provision the schema by applying the migrations in `supabase/migrations/` in filename order to the intended project. Changing the API URL does not create tables or transfer local data. Then run `npm run db:check`; for an empty database, create the first Owner with `npm run seed:owner` as described below. Restart the development server after changing `.env.local`, or rebuild for deployment because Next.js embeds public variables during the build.
+
+For a fresh project without CLI access, `supabase/bootstrap.sql` combines the current migrations into one transaction for the Supabase SQL Editor. Run it once, only on a project without the application tables. It is a snapshot of the existing schema, including its current permission policies; it does not resolve the outstanding review findings. It does not create Owner credentials or migrate local records. SQL Editor execution does not update the CLI migration history, so reconcile the listed migration versions before subsequently using `supabase db push`.
+
+The integration suite creates and modifies records. It loads `.env.test.local` instead of `.env.local` and rejects hosted database URLs. Keep local test credentials in `.env.test.local` using the same three variable names. Both files are git-ignored.
 
 Prerequisites:
 
@@ -11,7 +37,7 @@ Prerequisites:
 Steps:
 
 1. Start the local stack: `npm run supabase:start` (first run pulls container images and can take a few minutes; subsequent runs are fast).
-2. Copy `.env.local.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` with the values printed by `supabase start` (or `npx supabase status` if it's already running).
+2. For local app development, copy `.env.local.example` to `.env.local` and fill in the keys printed by `supabase start`. For tests, put the local URL and keys in `.env.test.local`. Keep `.env.local` pointed at the hosted project if that is what the application should use.
 3. Run the app (`npm run dev`) or the test suite (`npm test`) as usual.
 4. When done, `npm run supabase:stop` shuts the local stack down.
 

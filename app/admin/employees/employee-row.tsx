@@ -40,7 +40,7 @@ export function EmployeeRow({
 
   if (editing && canUpdate) {
     return (
-      <li className="rounded border border-black/[.15] p-4 dark:border-white/[.2]">
+      <li className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <form action={updateAction} className="flex flex-col gap-3">
           <input type="hidden" name="id" value={employee.id} />
           <div className="flex flex-col gap-1">
@@ -49,7 +49,7 @@ export function EmployeeRow({
               name="name"
               defaultValue={employee.name}
               required
-              className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -114,14 +114,14 @@ export function EmployeeRow({
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded border border-black/[.15] p-4 dark:border-white/[.2]">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-medium">{employee.name}</span>
-        <span className="text-sm text-zinc-600 dark:text-zinc-400">
+    <li className="group grid gap-4 px-5 py-4 transition hover:bg-slate-50 md:grid-cols-[1.4fr_1fr_1.5fr_auto] md:items-center dark:hover:bg-slate-800/50">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 md:block">
+        <span className="font-medium text-slate-800 dark:text-slate-100">{employee.name}</span>
+        <span className="text-sm text-slate-500 md:block md:mt-1">
           {employee.position}
         </span>
       </div>
-      <div className="text-xs text-zinc-500 dark:text-zinc-500">
+      <div className="text-xs text-slate-500">
         {employee.email ?? "no email"} · {employee.phone ?? "no phone"} ·{" "}
         {employee.start_date ?? "no start date"}
       </div>
@@ -131,12 +131,12 @@ export function EmployeeRow({
         </p>
       )}
       {(canUpdate || canDelete) && (
-        <div className="flex gap-2">
+        <div className="flex gap-2 md:justify-end">
           {canUpdate && (
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="rounded-full border border-black/[.15] px-4 py-1.5 text-sm dark:border-white/[.2]"
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-white dark:border-slate-700 dark:hover:bg-slate-900"
             >
               Edit
             </button>
@@ -147,7 +147,7 @@ export function EmployeeRow({
               <button
                 type="submit"
                 disabled={deletePending}
-                className="rounded-full border border-red-600/[.4] px-4 py-1.5 text-sm text-red-700 disabled:opacity-60 dark:border-red-400/[.4] dark:text-red-400"
+                className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 disabled:opacity-60 dark:border-red-900/50 dark:text-red-400"
               >
                 {deletePending ? "Deleting..." : "Delete"}
               </button>

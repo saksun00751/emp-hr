@@ -1,6 +1,4 @@
-import { getPublicPageBySlug } from "@/lib/website-content";
-import { PublicPageContent } from "@/components/public-page-content";
-import { PublicSiteNav } from "@/components/public-site-nav";
+import { redirect } from "next/navigation";
 
 export const metadata = {
   title: "Home - Emp-HR",
@@ -17,12 +15,5 @@ export const metadata = {
  * app/layout.tsx and proxy.ts for how.
  */
 export default async function HomePage() {
-  const page = await getPublicPageBySlug("home");
-
-  return (
-    <div className="flex flex-1 flex-col bg-white">
-      <PublicSiteNav />
-      <PublicPageContent page={page} />
-    </div>
-  );
+  redirect("/login");
 }

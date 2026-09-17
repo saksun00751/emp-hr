@@ -32,13 +32,12 @@ export default async function AdminsPage() {
   const admins = await listAdmins(supabase);
 
   return (
-    <div className="flex flex-1 flex-col gap-6 bg-zinc-50 px-6 py-10 dark:bg-black">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Manage Admins</h1>
+    <div className="flex flex-1 flex-col gap-7 px-5 py-7 lg:px-8 lg:py-9">
+      <div className="flex flex-col gap-2 border-b border-slate-200 pb-6 dark:border-slate-800">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600 dark:text-blue-400">Access control</p>
+        <h1 className="text-3xl font-semibold tracking-tight">Admin accounts</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Owner-exclusive: create, rename, force-reset passwords, deactivate,
-          or delete Admin accounts, and optionally link one to an Employee
-          record.
+          Create accounts, manage status and connect administrators to employee records.
         </p>
       </div>
 
@@ -49,7 +48,7 @@ export default async function AdminsPage() {
           No Admin accounts yet.
         </p>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="grid gap-4 xl:grid-cols-2">
           {admins.map((admin) => (
             <AdminRow key={admin.id} admin={admin} />
           ))}

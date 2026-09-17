@@ -42,7 +42,7 @@ export class NotOwnerError extends Error {
 async function requireOwner(supabase: SupabaseClient): Promise<Profile> {
   const profile = await getCurrentProfile(supabase);
 
-  if (!profile || profile.role !== "owner") {
+  if (!profile || profile.role !== "owner" || profile.must_change_password) {
     throw new NotOwnerError();
   }
 
@@ -128,8 +128,8 @@ export async function createAdmin(
   await requireOwner(supabase);
 
   const username = input.username.trim().toLowerCase();
-  if (!username) {
-    throw new Error("Username is required.");
+  if (!/^[a-z0-9_-]{3,30}$/.test(username)) {
+    throw new Error("Username must be 3-30 English letters, numbers, underscores, or hyphens.");
   }
 
   const temporaryPassword = generateTemporaryPassword();
@@ -188,25 +188,17 @@ export async function updateAdminUsername(
   await requireOwner(supabase);
 
   const username = newUsername.trim().toLowerCase();
-  if (!username) {
-    throw new Error("Username is required.");
+  if (!/^[a-z0-9_-]{3,30}$/.test(username)) {
+    throw new Error("Username must be 3-30 English letters, numbers, underscores, or hyphens.");
   }
 
-  const { data, error } = await supabase
+  const { data: target } = await supabase
     .from("profiles")
-    .update({ username })
+    .select(ADMIN_ACCOUNT_COLUMNS)
     .eq("id", adminId)
     .eq("role", "admin")
-    .select(ADMIN_ACCOUNT_COLUMNS)
     .maybeSingle();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  if (!data) {
-    throw new Error("Admin account not found.");
-  }
+  if (!target) throw new Error("Admin account not found.");
 
   const serviceRole = createServiceRoleSupabaseClient();
   const { error: updateAuthError } = await serviceRole.auth.admin.updateUserById(
@@ -218,6 +210,21 @@ export async function updateAdminUsername(
     throw new Error(updateAuthError.message);
   }
 
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ username })
+    .eq("id", adminId)
+    .eq("role", "admin")
+    .select(ADMIN_ACCOUNT_COLUMNS)
+    .single();
+  if (error || !data) {
+    // Compensate if the profile write failed after Auth succeeded.
+    await serviceRole.auth.admin.updateUserById(adminId, {
+      email: usernameToSyntheticEmail(target.username),
+      email_confirm: true,
+    });
+    throw new Error(error?.message ?? "Failed to update Admin profile.");
+  }
   return data as AdminAccount;
 }
 
@@ -237,6 +244,14 @@ export async function resetAdminPassword(
   adminId: string
 ): Promise<ResetAdminPasswordResult> {
   await requireOwner(supabase);
+
+  const { data: target } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", adminId)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (!target) throw new Error("Admin account not found.");
 
   const temporaryPassword = generateTemporaryPassword();
   const serviceRole = createServiceRoleSupabaseClient();
@@ -262,9 +277,7 @@ export async function resetAdminPassword(
     throw new Error(error.message);
   }
 
-  if (!data) {
-    throw new Error("Admin account not found.");
-  }
+  if (!data) throw new Error("Admin account not found.");
 
   return { id: adminId, temporaryPassword };
 }

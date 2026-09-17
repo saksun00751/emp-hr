@@ -37,14 +37,14 @@ export function AdminRow({ admin }: { admin: AdminAccount }) {
   );
 
   return (
-    <li className="flex flex-col gap-3 rounded border border-black/[.15] p-4 dark:border-white/[.2]">
+    <li className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{admin.username}</span>
+        <span className="font-semibold text-slate-900 dark:text-slate-100">{admin.username}</span>
         <span
           className={`rounded-full px-2 py-0.5 text-xs ${
             admin.is_active
-              ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
-              : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"
+              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+              : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"
           }`}
         >
           {admin.is_active ? "active" : "deactivated"}
@@ -73,7 +73,7 @@ export function AdminRow({ admin }: { admin: AdminAccount }) {
         <button
           type="submit"
           disabled={usernamePending}
-          className="rounded-full border border-black/[.15] px-3 py-1 text-sm transition-colors hover:bg-black/[.04] disabled:opacity-60 dark:border-white/[.2] dark:hover:bg-[#1a1a1a]"
+          className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
         >
           {usernamePending ? "Saving..." : "Save username"}
         </button>
@@ -106,7 +106,7 @@ export function AdminRow({ admin }: { admin: AdminAccount }) {
         <button
           type="submit"
           disabled={linkPending}
-          className="rounded-full border border-black/[.15] px-3 py-1 text-sm transition-colors hover:bg-black/[.04] disabled:opacity-60 dark:border-white/[.2] dark:hover:bg-[#1a1a1a]"
+          className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
         >
           {linkPending ? "Saving..." : "Save link"}
         </button>
@@ -128,7 +128,7 @@ export function AdminRow({ admin }: { admin: AdminAccount }) {
           <button
             type="submit"
             disabled={resetPending}
-            className="rounded-full border border-black/[.15] px-3 py-1 text-sm transition-colors hover:bg-black/[.04] disabled:opacity-60 dark:border-white/[.2] dark:hover:bg-[#1a1a1a]"
+            className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             {resetPending ? "Resetting..." : "Force-reset password"}
           </button>
@@ -159,7 +159,7 @@ export function AdminRow({ admin }: { admin: AdminAccount }) {
           <button
             type="submit"
             disabled={deletePending}
-            className="rounded-full border border-red-300 px-3 py-1 text-sm text-red-700 transition-colors hover:bg-red-50 disabled:opacity-60 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
+            className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
           >
             {deletePending ? "Deleting..." : "Delete permanently"}
           </button>

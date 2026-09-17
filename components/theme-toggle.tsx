@@ -62,7 +62,7 @@ export function ThemeToggle({
         type="submit"
         disabled={pending}
         aria-label={`Switch to ${next} mode`}
-        className="rounded-full border border-black/[.15] px-4 py-1.5 text-sm transition-colors hover:bg-black/[.04] dark:border-white/[.2] dark:hover:bg-[#1a1a1a]"
+        className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
       >
         {isDark ? "Light mode" : "Dark mode"}
       </button>

@@ -26,7 +26,7 @@ export function CompanySettingsForm({
   );
 
   return (
-    <form action={action} className="flex w-full max-w-sm flex-col gap-4">
+    <form action={action} className="grid w-full max-w-2xl gap-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-col gap-1">
         <label htmlFor="companyName" className="text-sm font-medium">
           Company name
@@ -37,7 +37,7 @@ export function CompanySettingsForm({
           type="text"
           required
           defaultValue={settings.company_name}
-          className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
+          className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950"
         />
       </div>
 
@@ -51,7 +51,7 @@ export function CompanySettingsForm({
           type="text"
           defaultValue={settings.logo_url ?? ""}
           placeholder="https://…"
-          className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
+          className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950"
         />
       </div>
 
@@ -65,7 +65,7 @@ export function CompanySettingsForm({
           type="text"
           required
           defaultValue={settings.theme_primary_color}
-          className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
+          className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950"
         />
       </div>
 
@@ -79,7 +79,7 @@ export function CompanySettingsForm({
           type="text"
           required
           defaultValue={settings.theme_secondary_color}
-          className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
+          className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950"
         />
       </div>
 
@@ -97,7 +97,7 @@ export function CompanySettingsForm({
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 self-start rounded-full bg-foreground px-5 py-2 text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]"
+        className="mt-2 self-start rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-60 sm:col-span-2"
       >
         {pending ? "Saving..." : "Save changes"}
       </button>

@@ -133,6 +133,13 @@ export async function getCurrentProfile(
     return null;
   }
 
+  // An inactive account may still have a valid Supabase Auth session (for
+  // example, a session issued before an Owner deactivated it). Treat that
+  // session as unauthenticated for every protected server operation.
+  if (!(profile as Profile).is_active) {
+    return null;
+  }
+
   return profile as Profile;
 }
 

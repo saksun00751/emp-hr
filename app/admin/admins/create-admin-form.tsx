@@ -2,6 +2,10 @@
 
 import { useActionState } from "react";
 import { createAdminAction, type AdminsActionState } from "./actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const initialState: AdminsActionState = {};
 
@@ -12,31 +16,27 @@ export function CreateAdminForm() {
   );
 
   return (
-    <form
-      action={action}
-      className="flex flex-col gap-3 rounded border border-black/[.15] p-4 dark:border-white/[.2]"
-    >
-      <h2 className="text-lg font-medium">Create Admin</h2>
+    <Card className="max-w-2xl shadow-sm">
+    <CardHeader><CardTitle>Create administrator</CardTitle><CardDescription>A temporary password will be generated automatically.</CardDescription></CardHeader>
+    <CardContent><form action={action} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <label htmlFor="username" className="text-sm font-medium">
+        <Label htmlFor="username">
           Username
-        </label>
-        <input
+        </Label>
+        <Input
           id="username"
           name="username"
           required
-          className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
         />
       </div>
       <div className="flex flex-col gap-1">
-        <label htmlFor="contactEmail" className="text-sm font-medium">
+        <Label htmlFor="contactEmail">
           Contact Email (optional)
-        </label>
-        <input
+        </Label>
+        <Input
           id="contactEmail"
           name="contactEmail"
           type="email"
-          className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
         />
       </div>
       {state.error && (
@@ -49,13 +49,14 @@ export function CreateAdminForm() {
           {state.notice}
         </p>
       )}
-      <button
+      <Button
         type="submit"
         disabled={pending}
-        className="self-start rounded-full bg-foreground px-4 py-1.5 text-sm text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]"
+        className="self-start"
       >
         {pending ? "Creating..." : "Create Admin"}
-      </button>
-    </form>
+      </Button>
+    </form></CardContent>
+    </Card>
   );
 }

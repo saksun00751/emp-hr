@@ -1,6 +1,4 @@
-import { getPublicPageBySlug } from "@/lib/website-content";
-import { PublicPageContent } from "@/components/public-page-content";
-import { PublicSiteNav } from "@/components/public-site-nav";
+import { redirect } from "next/navigation";
 
 export const metadata = {
   title: "Careers - Emp-HR",
@@ -8,12 +6,5 @@ export const metadata = {
 
 /** Ticket 09: public Careers page. See app/page.tsx's docstring. */
 export default async function CareersPage() {
-  const page = await getPublicPageBySlug("careers");
-
-  return (
-    <div className="flex flex-1 flex-col bg-white">
-      <PublicSiteNav />
-      <PublicPageContent page={page} />
-    </div>
-  );
+  redirect("/login");
 }

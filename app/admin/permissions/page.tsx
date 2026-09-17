@@ -16,9 +16,11 @@ export const metadata = {
 
 const RESOURCE_LABELS: Record<(typeof RESOURCES)[number], string> = {
   employees: "Employees",
-  website_content: "Website Content",
+  website_content: "Website Content (legacy)",
   company_settings: "Company Settings",
+  departments: "Departments",
 };
+const ACTIVE_RESOURCES = RESOURCES.filter((resource) => resource !== "website_content");
 
 const ACTION_LABELS: Record<(typeof ACTIONS)[number], string> = {
   create: "Create",
@@ -62,14 +64,12 @@ export default async function PermissionsPage() {
   ]);
 
   return (
-    <div className="flex flex-1 flex-col gap-6 bg-zinc-50 px-6 py-10 dark:bg-black">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Permission matrix</h1>
+    <div className="flex flex-1 flex-col gap-7 px-5 py-7 lg:px-8 lg:py-9">
+      <div className="flex flex-col gap-2 border-b border-slate-200 pb-6 dark:border-slate-800">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600 dark:text-blue-400">Governance</p>
+        <h1 className="text-3xl font-semibold tracking-tight">Permission matrix</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Owner-exclusive: grant or revoke each Admin&apos;s Create/Read/
-          Update/Delete access per resource. Toggling a cell persists
-          immediately. Owners always have full access and never appear
-          here.
+          Grant or revoke access for each administrator. Changes save immediately.
         </p>
       </div>
 
@@ -79,18 +79,18 @@ export default async function PermissionsPage() {
           <span className="font-medium">Manage Admins</span> first.
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <table className="min-w-full border-collapse text-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 bg-zinc-50 px-3 py-2 text-left font-medium dark:bg-black">
+                <th className="sticky left-0 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide dark:bg-slate-800">
                   Admin
                 </th>
-                {RESOURCES.map((resource) =>
+                {ACTIVE_RESOURCES.map((resource) =>
                   ACTIONS.map((action) => (
                     <th
                       key={`${resource}-${action}`}
-                      className="px-3 py-2 text-center font-medium"
+                      className="bg-slate-50 px-3 py-3 text-center text-xs font-medium dark:bg-slate-800"
                     >
                       <div>{RESOURCE_LABELS[resource]}</div>
                       <div className="font-normal text-zinc-500 dark:text-zinc-400">
@@ -105,12 +105,12 @@ export default async function PermissionsPage() {
               {admins.map((admin) => (
                 <tr
                   key={admin.id}
-                  className="border-t border-black/[.08] dark:border-white/[.1]"
+                  className="border-t border-slate-100 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
                 >
-                  <td className="sticky left-0 whitespace-nowrap bg-zinc-50 px-3 py-2 font-medium dark:bg-black">
+                  <td className="sticky left-0 whitespace-nowrap bg-white px-4 py-3 font-medium dark:bg-slate-900">
                     {admin.username}
                   </td>
-                  {RESOURCES.map((resource) =>
+                  {ACTIVE_RESOURCES.map((resource) =>
                     ACTIONS.map((action) => (
                       <td
                         key={`${admin.id}-${resource}-${action}`}

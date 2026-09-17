@@ -2,6 +2,9 @@
 
 import { useActionState } from "react";
 import { loginAction, type LoginFormState } from "./actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const initialState: LoginFormState = {};
 
@@ -11,30 +14,30 @@ export function LoginForm() {
   return (
     <form action={action} className="flex w-full max-w-sm flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <label htmlFor="username" className="text-sm font-medium">
+        <Label htmlFor="username">
           Username
-        </label>
-        <input
+        </Label>
+        <Input
           id="username"
           name="username"
           type="text"
           autoComplete="username"
           required
-          className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
+          className="h-12 bg-white shadow-sm dark:bg-slate-900"
         />
       </div>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="password" className="text-sm font-medium">
+        <Label htmlFor="password">
           Password
-        </label>
-        <input
+        </Label>
+        <Input
           id="password"
           name="password"
           type="password"
           autoComplete="current-password"
           required
-          className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
+          className="h-12 bg-white shadow-sm dark:bg-slate-900"
         />
       </div>
 
@@ -44,13 +47,14 @@ export function LoginForm() {
         </p>
       )}
 
-      <button
+      <Button
         type="submit"
         disabled={pending}
-        className="mt-2 rounded-full bg-foreground px-5 py-2 text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]"
+        size="lg"
+        className="mt-2 h-12 w-full shadow-sm"
       >
         {pending ? "Signing in..." : "Sign in"}
-      </button>
+      </Button>
     </form>
   );
 }
