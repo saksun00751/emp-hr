@@ -39,6 +39,14 @@ _Avoid_: CMS, pages (when meaning the whole resource)
 **Company Settings**:
 Resource covering site-wide, non-page configuration: branding, theme, company info. Distinct from Website Content (which is per-page blocks).
 
+**Vehicle**:
+A company-owned car tracked for brand, model, license plate (unique), tax-sticker expiry date, พรบ (compulsory insurance) expiry date, and vehicle type. A permission-matrix resource (`vehicles`) independent from Employees/Departments — Owners grant Admins CRUD on it separately. Retiring one sets `is_active = false`; it is never hard-deleted.
+_Avoid_: Company Car (same concept; Vehicle is the canonical term, matching the resource key)
+
+**Vehicle Assignment**:
+The single current Employee a Vehicle is issued to, held as a nullable pointer on the Vehicle record itself — not on the Employee. At most one Employee per Vehicle and at most one Vehicle per Employee at any given time. Reassigning requires unassigning the previous Employee first (an explicit error, never an automatic swap); no history of past assignments is kept, only the current one — see ADR-0005.
+_Avoid_: Vehicle history, assignment log (both imply persisted history, which doesn't exist)
+
 ## Decisions log (pending ADRs)
 
 - Single-tenant deployment (one Owner group per deploy), not multi-tenant SaaS.
@@ -54,6 +62,9 @@ Resource covering site-wide, non-page configuration: branding, theme, company in
 - Dark mode applies to the admin panel only; the public website is light-mode only.
 
 - Owner/Admin accounts may optionally link to an Employee record via a nullable `employee_id` — not every Admin is required to have one.
+- Vehicle type is restricted to a fixed set (รถเก๋ง/กระบะ/ตู้/มอเตอร์ไซค์), not free text — revisit if new categories are needed.
+- An Employee's own detail/edit view shows their current Vehicle Assignment read-only; reassignment itself only happens from the Vehicle's own edit form.
+- The Vehicle list UI highlights a row when its tax-sticker or พรบ expiry is within 30 days (or already past) — a visual warning only, no automated notifications yet.
 
 ## Resolved (previously open)
 

@@ -1,0 +1,5 @@
+# Vehicle assignment: pointer lives on the Vehicle, and no history is kept
+
+Every other assignment-like relationship in this codebase puts the foreign key on the *assignee* side pointing at the resource (`employments.department_id` points from an Employment at a Department; `profiles.employee_id` points from an Admin at an Employee). Vehicle Assignment inverts that: `vehicles.assigned_employee_id` is a nullable pointer on the Vehicle itself, pointing at its current Employee. We chose this direction because the grill's framing was "a Vehicle can be assigned to an Employee, and an Admin changes that from the Vehicle's own screen" — the Vehicle is the thing being managed and reassigned, not the Employee.
+
+We also chose to keep only the current assignment, with no history table — reassigning a Vehicle simply overwrites the pointer, and the previous assignment is not recoverable afterward. This was a deliberate trade-off for simplicity over auditability; if a future requirement needs "who had which Vehicle when" (for example, for accident liability), that requires a new history table and is not something this decision can be undone into without one.

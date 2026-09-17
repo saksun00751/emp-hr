@@ -38,6 +38,7 @@ export const RESOURCES = [
   "website_content",
   "company_settings",
   "departments",
+  "vehicles",
 ] as const;
 
 export const ACTIONS = ["create", "read", "update", "delete"] as const;
