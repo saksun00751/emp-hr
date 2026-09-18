@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EmployeeAuthError,
+  changePassword,
   login,
   logout,
   refresh,
@@ -179,6 +180,20 @@ describe("refresh", () => {
       code: "invalid_refresh_token",
     });
   });
+
+  it("rejects a refresh token once the Employee's employment is suspended after login", async () => {
+    const admin = createServiceRoleSupabaseClient();
+    const phone = uniquePhone();
+    const password = "correct-horse";
+    const personId = await seedEmployee({ phone, password });
+    const initial = await login(phone, password);
+
+    await admin.from("employments").update({ status: "suspended" }).eq("person_id", personId);
+
+    await expect(refresh(initial.refreshToken)).rejects.toMatchObject({
+      code: "invalid_refresh_token",
+    });
+  });
 });
 
 describe("logout", () => {
@@ -194,5 +209,24 @@ describe("logout", () => {
 
     await logout(initial.refreshToken);
     await expect(logout(initial.refreshToken)).resolves.toBeUndefined();
+  });
+});
+
+describe("changePassword", () => {
+  it("sets a new password and clears app_must_change_password", async () => {
+    const phone = uniquePhone();
+    const personId = await seedEmployee({ phone, password: "old-password", mustChangePassword: true });
+
+    await changePassword(personId, "new-password-1");
+
+    await expect(login(phone, "old-password")).rejects.toMatchObject({ code: "invalid_credentials" });
+    const tokens = await login(phone, "new-password-1");
+    expect(tokens.mustChangePassword).toBe(false);
+  });
+
+  it("rejects a password shorter than the minimum length", async () => {
+    const personId = await seedEmployee({ phone: uniquePhone(), password: "old-password" });
+
+    await expect(changePassword(personId, "abc")).rejects.toThrow();
   });
 });

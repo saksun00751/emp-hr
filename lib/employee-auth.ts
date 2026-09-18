@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
-import { normalizePhoneToUsername } from "./employee-credentials";
+import { hashAppPassword, normalizePhoneToUsername, validateAppPassword } from "./employee-credentials";
 import { ACCESS_TOKEN_TTL_SECONDS, signEmployeeAppAccessToken } from "./employee-app-auth";
 
 /**
@@ -23,12 +23,25 @@ const GENERIC_REFRESH_ERROR = "เซสชันหมดอายุ กรุ
 /** 30 days. Rotated on every successful refresh (see `refresh` below). */
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-export type EmployeeAuthErrorCode = "invalid_credentials" | "invalid_refresh_token";
+export type EmployeeAuthErrorCode = "invalid_credentials" | "invalid_refresh_token" | "invalid_password";
 
+const EMPLOYEE_AUTH_ERROR_MESSAGES: Record<EmployeeAuthErrorCode, string> = {
+  invalid_credentials: GENERIC_EMPLOYEE_LOGIN_ERROR,
+  invalid_refresh_token: GENERIC_REFRESH_ERROR,
+  invalid_password: "รหัสผ่านไม่ถูกต้อง",
+};
+
+/**
+ * Same `.code` shape as `EmployeeAppAuthError`/`FuelApiAuthError`. Message
+ * defaults to a fixed one per code, same as those two, but can be
+ * overridden — `invalid_password` needs `validateAppPassword`'s specific
+ * reason (empty vs. too short), the same way `AttendanceError`'s
+ * `out_of_radius` needs a dynamic distance figure.
+ */
 export class EmployeeAuthError extends Error {
   constructor(
     public readonly code: EmployeeAuthErrorCode,
-    message: string
+    message: string = EMPLOYEE_AUTH_ERROR_MESSAGES[code]
   ) {
     super(message);
     this.name = "EmployeeAuthError";
@@ -90,7 +103,7 @@ export async function login(phone: string, password: string): Promise<EmployeeAp
   try {
     username = normalizePhoneToUsername(phone);
   } catch {
-    throw new EmployeeAuthError("invalid_credentials", GENERIC_EMPLOYEE_LOGIN_ERROR);
+    throw new EmployeeAuthError("invalid_credentials");
   }
 
   const { data: person, error: personError } = await admin
@@ -104,12 +117,12 @@ export async function login(phone: string, password: string): Promise<EmployeeAp
     throw new Error(personError.message);
   }
   if (!person || !person.app_password_hash) {
-    throw new EmployeeAuthError("invalid_credentials", GENERIC_EMPLOYEE_LOGIN_ERROR);
+    throw new EmployeeAuthError("invalid_credentials");
   }
 
   const passwordMatches = await bcrypt.compare(password, person.app_password_hash);
   if (!passwordMatches) {
-    throw new EmployeeAuthError("invalid_credentials", GENERIC_EMPLOYEE_LOGIN_ERROR);
+    throw new EmployeeAuthError("invalid_credentials");
   }
 
   const { data: employment, error: employmentError } = await admin
@@ -122,7 +135,7 @@ export async function login(phone: string, password: string): Promise<EmployeeAp
     throw new Error(employmentError.message);
   }
   if (!employment || !["probation", "active"].includes(employment.status)) {
-    throw new EmployeeAuthError("invalid_credentials", GENERIC_EMPLOYEE_LOGIN_ERROR);
+    throw new EmployeeAuthError("invalid_credentials");
   }
 
   return issueSession(person.id, person.app_must_change_password ?? true);
@@ -148,7 +161,30 @@ export async function refresh(refreshToken: string): Promise<EmployeeAppTokens> 
     throw new Error(error.message);
   }
   if (!session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
-    throw new EmployeeAuthError("invalid_refresh_token", GENERIC_REFRESH_ERROR);
+    throw new EmployeeAuthError("invalid_refresh_token");
+  }
+
+  // Re-check employment status on every refresh, not just at login: an
+  // Employee suspended/terminated after logging in must not be able to
+  // keep minting fresh access tokens for the rest of the refresh token's
+  // 30-day life. Revoke the session outright rather than merely refusing
+  // this one refresh, so a later status change back to active can't
+  // resurrect an old, already-flagged session.
+  const { data: employment, error: employmentError } = await admin
+    .from("employments")
+    .select("status")
+    .eq("person_id", session.person_id)
+    .maybeSingle();
+
+  if (employmentError) {
+    throw new Error(employmentError.message);
+  }
+  if (!employment || !["probation", "active"].includes(employment.status)) {
+    await admin
+      .from("employee_app_sessions")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", session.id);
+    throw new EmployeeAuthError("invalid_refresh_token");
   }
 
   const newRefreshToken = generateRefreshToken();
@@ -200,6 +236,42 @@ export async function logout(refreshToken: string): Promise<void> {
     .update({ revoked_at: new Date().toISOString() })
     .eq("refresh_token_hash", hash)
     .is("revoked_at", null);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/**
+ * Self-service completion of the forced-password-change flow (mirrors
+ * `lib/auth.ts`'s Owner/Admin `changePassword`, but for the Employee App
+ * Credential instead of Supabase Auth): sets a new password and clears
+ * `app_must_change_password`. Always scoped to exactly `personId`, which
+ * must come from a verified Employee App Access Token — there is no
+ * "change someone else's password" path here (that's the Admin-only
+ * `resetEmployeeAppPassword` in `lib/employees.ts`).
+ */
+export async function changePassword(personId: string, newPassword: string): Promise<void> {
+  let password: string;
+  try {
+    password = validateAppPassword(newPassword);
+  } catch (validationError) {
+    throw new EmployeeAuthError(
+      "invalid_password",
+      validationError instanceof Error ? validationError.message : undefined
+    );
+  }
+  const passwordHash = await hashAppPassword(password);
+
+  const admin = createServiceRoleSupabaseClient();
+  const { error } = await admin
+    .from("people")
+    .update({
+      app_password_hash: passwordHash,
+      app_must_change_password: false,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", personId);
 
   if (error) {
     throw new Error(error.message);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { POST as loginRoute } from "@/app/api/employee-app/login/route";
 import { POST as refreshRoute } from "@/app/api/employee-app/refresh/route";
 import { POST as logoutRoute } from "@/app/api/employee-app/logout/route";
+import { POST as changePasswordRoute } from "@/app/api/employee-app/change-password/route";
 import { hashAppPassword, normalizePhoneToUsername } from "@/lib/employee-credentials";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 
@@ -57,6 +58,14 @@ function jsonRequest(url: string, body: unknown): Request {
   return new Request(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+function authedJsonRequest(url: string, token: string, body: unknown): Request {
+  return new Request(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
 }
@@ -152,5 +161,60 @@ describe("POST /api/employee-app/logout", () => {
       jsonRequest("http://localhost/api/employee-app/refresh", { refresh_token })
     );
     expect(refreshAfterLogout.status).toBe(401);
+  });
+});
+
+describe("POST /api/employee-app/change-password", () => {
+  it("returns 204 and clears must_change_password on the next login", async () => {
+    const phone = uniquePhone();
+    await seedEmployee(phone, "old-password");
+    const loginResponse = await loginRoute(
+      jsonRequest("http://localhost/api/employee-app/login", { phone, password: "old-password" })
+    );
+    const { access_token } = await loginResponse.json();
+
+    const response = await changePasswordRoute(
+      authedJsonRequest("http://localhost/api/employee-app/change-password", access_token, {
+        new_password: "new-password-1",
+      })
+    );
+
+    expect(response.status).toBe(204);
+    const relogin = await loginRoute(
+      jsonRequest("http://localhost/api/employee-app/login", { phone, password: "new-password-1" })
+    );
+    const { must_change_password } = await relogin.json();
+    expect(must_change_password).toBe(false);
+  });
+
+  it("returns 401 with no Authorization header", async () => {
+    const response = await changePasswordRoute(
+      new Request("http://localhost/api/employee-app/change-password", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ new_password: "new-password-1" }),
+      })
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it("returns 422 for a password that's too short", async () => {
+    const phone = uniquePhone();
+    await seedEmployee(phone, "old-password");
+    const loginResponse = await loginRoute(
+      jsonRequest("http://localhost/api/employee-app/login", { phone, password: "old-password" })
+    );
+    const { access_token } = await loginResponse.json();
+
+    const response = await changePasswordRoute(
+      authedJsonRequest("http://localhost/api/employee-app/change-password", access_token, {
+        new_password: "abc",
+      })
+    );
+
+    expect(response.status).toBe(422);
+    const { error } = await response.json();
+    expect(error.code).toBe("invalid_password");
   });
 });
