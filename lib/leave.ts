@@ -1,0 +1,344 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { requirePermission, type Action } from "./permissions";
+import { createServiceRoleSupabaseClient } from "./supabase/admin";
+import { uploadLeaveAttachment } from "./leave-attachments";
+
+/** Signed URLs are only ever handed to the Employee who submitted the request, generated fresh per read. */
+const ATTACHMENT_URL_TTL_SECONDS = 60 * 60;
+
+async function signedAttachmentUrl(path: string | null): Promise<string | null> {
+  if (!path) return null;
+  const admin = createServiceRoleSupabaseClient();
+  const { data, error } = await admin.storage
+    .from("leave-attachments")
+    .createSignedUrl(path, ATTACHMENT_URL_TTL_SECONDS);
+  if (error || !data) {
+    throw new Error(error?.message ?? "ไม่สามารถสร้างลิงก์ไฟล์แนบได้");
+  }
+  return data.signedUrl;
+}
+
+export { PermissionDeniedError } from "./permissions";
+
+/**
+ * Leave (CONTEXT.md-to-be: Leave Type, Leave Balance, Leave Request; emp-app
+ * spec ticket 05). Employee-side functions always use the service-role
+ * client, keyed by a `person_id` that came from a verified Employee App
+ * Access Token — Employees have no `auth.users` row to evaluate RLS
+ * against (ADR-0004), same posture as lib/attendance.ts. Admin-side
+ * functions use the two-layer `requireCan` + RLS pattern from
+ * lib/worksites.ts, on the new `leave` permission-matrix resource.
+ *
+ * Approving a request is the one place balance and request state must move
+ * together atomically — done in the `decide_leave_request` Postgres
+ * function (same "business rule lives in a transactional function" shape
+ * as `post_fueling`, ADR-0007), not read-then-write here.
+ */
+
+function requireCan(supabase: SupabaseClient, action: Action) {
+  return requirePermission(supabase, "leave", action);
+}
+
+export type LeaveRequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+export type LeaveDecision = "approved" | "rejected";
+
+/** Same shape as `AttendanceError`/`EmployeeAuthError`: a typed `.code` union. */
+export class LeaveError extends Error {
+  constructor(
+    public readonly code: "insufficient_balance" | "not_pending",
+    message: string
+  ) {
+    super(message);
+    this.name = "LeaveError";
+  }
+}
+
+const INSUFFICIENT_BALANCE_ERROR = "โควตาวันลาคงเหลือไม่เพียงพอ";
+const NOT_PENDING_ERROR = "คำขอลานี้ถูกดำเนินการไปแล้ว ไม่สามารถยกเลิกหรือเปลี่ยนแปลงได้";
+
+export interface LeaveType {
+  id: string;
+  name: string;
+}
+
+export interface LeaveBalance {
+  leaveTypeId: string;
+  leaveTypeName: string;
+  remainingDays: number;
+}
+
+export interface LeaveRequest {
+  id: string;
+  leaveTypeId: string;
+  leaveTypeName: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+  /** A signed, time-limited URL (leave-attachments is a private bucket), not a raw storage path — regenerated on every read. */
+  attachmentUrl: string | null;
+  status: LeaveRequestStatus;
+  decisionNote: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+}
+
+interface LeaveRequestRow {
+  id: string;
+  start_date: string;
+  end_date: string;
+  reason: string;
+  attachment_path: string | null;
+  status: LeaveRequestStatus;
+  decision_note: string | null;
+  decided_at: string | null;
+  created_at: string;
+  leave_type_id: string;
+  leave_types: { name: string } | { name: string }[] | null;
+}
+
+const LEAVE_REQUEST_COLUMNS = `
+  id, start_date, end_date, reason, attachment_path, status, decision_note,
+  decided_at, created_at, leave_type_id, leave_types ( name )
+`;
+
+async function toLeaveRequest(row: LeaveRequestRow): Promise<LeaveRequest> {
+  const leaveType = Array.isArray(row.leave_types) ? row.leave_types[0] : row.leave_types;
+  return {
+    id: row.id,
+    leaveTypeId: row.leave_type_id,
+    leaveTypeName: leaveType?.name ?? "",
+    startDate: row.start_date,
+    endDate: row.end_date,
+    reason: row.reason,
+    attachmentUrl: await signedAttachmentUrl(row.attachment_path),
+    status: row.status,
+    decisionNote: row.decision_note,
+    decidedAt: row.decided_at,
+    createdAt: row.created_at,
+  };
+}
+
+// ---- Employee side ----
+
+/** Every active Leave Type an Employee can choose from. */
+export async function listLeaveTypes(): Promise<LeaveType[]> {
+  const admin = createServiceRoleSupabaseClient();
+  const { data, error } = await admin
+    .from("leave_types")
+    .select("id, name")
+    .eq("is_active", true)
+    .order("name", { ascending: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return data ?? [];
+}
+
+/** An Employee's remaining days per Leave Type they have a balance row for. */
+export async function getBalance(personId: string): Promise<LeaveBalance[]> {
+  const admin = createServiceRoleSupabaseClient();
+  const { data, error } = await admin
+    .from("leave_balances")
+    .select("remaining_days, leave_type_id, leave_types ( name )")
+    .eq("person_id", personId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []).map((row) => {
+    const leaveType = Array.isArray(row.leave_types) ? row.leave_types[0] : row.leave_types;
+    return {
+      leaveTypeId: row.leave_type_id,
+      leaveTypeName: leaveType?.name ?? "",
+      remainingDays: row.remaining_days,
+    };
+  });
+}
+
+export interface SubmitLeaveRequestInput {
+  leaveTypeId: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+  attachmentFile?: File | null;
+}
+
+function requestedDays(startDate: string, endDate: string): number {
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  return Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+}
+
+/**
+ * Submits a Leave Request, hard-blocked at submission time if it exceeds
+ * the Employee's current remaining balance for that Leave Type. This is a
+ * read-then-check, not atomic with the insert — the authoritative,
+ * race-safe check is `decide_leave_request`'s at approval time, since
+ * balance can only ever be consumed there, never here.
+ *
+ * The balance check runs before the attachment upload (not after), so a
+ * rejected-for-balance submission never leaves an orphaned file in
+ * Storage with no request row pointing at it.
+ */
+export async function submitRequest(
+  personId: string,
+  input: SubmitLeaveRequestInput
+): Promise<LeaveRequest> {
+  const admin = createServiceRoleSupabaseClient();
+
+  const { data: balanceRow, error: balanceError } = await admin
+    .from("leave_balances")
+    .select("remaining_days")
+    .eq("person_id", personId)
+    .eq("leave_type_id", input.leaveTypeId)
+    .maybeSingle();
+
+  if (balanceError) {
+    throw new Error(balanceError.message);
+  }
+
+  const days = requestedDays(input.startDate, input.endDate);
+  if (!balanceRow || balanceRow.remaining_days < days) {
+    throw new LeaveError("insufficient_balance", INSUFFICIENT_BALANCE_ERROR);
+  }
+
+  const attachmentPath = input.attachmentFile
+    ? await uploadLeaveAttachment(personId, input.attachmentFile)
+    : null;
+
+  const { data, error } = await admin
+    .from("leave_requests")
+    .insert({
+      person_id: personId,
+      leave_type_id: input.leaveTypeId,
+      start_date: input.startDate,
+      end_date: input.endDate,
+      reason: input.reason,
+      attachment_path: attachmentPath,
+    })
+    .select(LEAVE_REQUEST_COLUMNS)
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "ไม่สามารถส่งคำขอลาได้");
+  }
+
+  return toLeaveRequest(data);
+}
+
+/** Cancels a Request the Employee owns, only while it's still `pending`. */
+export async function cancelRequest(personId: string, requestId: string): Promise<LeaveRequest> {
+  const admin = createServiceRoleSupabaseClient();
+
+  const { data, error } = await admin
+    .from("leave_requests")
+    .update({ status: "cancelled", updated_at: new Date().toISOString() })
+    .eq("id", requestId)
+    .eq("person_id", personId)
+    .eq("status", "pending")
+    .select(LEAVE_REQUEST_COLUMNS)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!data) {
+    throw new LeaveError("not_pending", NOT_PENDING_ERROR);
+  }
+
+  return toLeaveRequest(data);
+}
+
+/** All of an Employee's own Leave Requests, most recent first. */
+export async function listRequests(personId: string): Promise<LeaveRequest[]> {
+  const admin = createServiceRoleSupabaseClient();
+  const { data, error } = await admin
+    .from("leave_requests")
+    .select(LEAVE_REQUEST_COLUMNS)
+    .eq("person_id", personId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return Promise.all((data ?? []).map(toLeaveRequest));
+}
+
+// ---- Admin side ----
+
+export interface AdminLeaveRequest extends LeaveRequest {
+  personId: string;
+  personName: string;
+}
+
+/** Every Pending Leave Request across all Employees. Requires `leave:read`. */
+export async function listPendingRequests(supabase: SupabaseClient): Promise<AdminLeaveRequest[]> {
+  await requireCan(supabase, "read");
+
+  const { data, error } = await supabase
+    .from("leave_requests")
+    .select(`${LEAVE_REQUEST_COLUMNS}, person_id, people ( first_name, last_name )`)
+    .eq("status", "pending")
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return Promise.all((data ?? []).map(async (row) => {
+    const person = Array.isArray(row.people) ? row.people[0] : row.people;
+    return {
+      ...(await toLeaveRequest(row as unknown as LeaveRequestRow)),
+      personId: row.person_id,
+      personName: person ? `${person.first_name} ${person.last_name}` : "",
+    };
+  }));
+}
+
+/**
+ * Approves or rejects a Pending Leave Request. Requires `leave:update`.
+ * On approval, atomically deducts the requested day count from the
+ * matching Leave Balance via `decide_leave_request` — throws
+ * `insufficient_balance` if the balance can no longer cover it (it may
+ * have changed since submission) rather than letting it go negative, and
+ * `not_pending` if the request was already decided.
+ */
+export async function decide(
+  supabase: SupabaseClient,
+  requestId: string,
+  decision: LeaveDecision,
+  note: string | null
+): Promise<LeaveRequest> {
+  await requireCan(supabase, "update");
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error("ยังไม่ได้เข้าสู่ระบบ");
+  }
+
+  const serviceRole = createServiceRoleSupabaseClient();
+  const { data, error } = await serviceRole.rpc("decide_leave_request", {
+    p_request_id: requestId,
+    p_decision: decision,
+    p_decided_by: user.id,
+    p_note: note,
+  });
+
+  if (error) {
+    const message = error.message.toLowerCase();
+    if (message.includes("insufficient leave balance")) {
+      throw new LeaveError("insufficient_balance", INSUFFICIENT_BALANCE_ERROR);
+    }
+    if (message.includes("not pending")) {
+      throw new LeaveError("not_pending", NOT_PENDING_ERROR);
+    }
+    throw new Error(error.message);
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  return toLeaveRequest(row as LeaveRequestRow);
+}

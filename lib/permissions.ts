@@ -39,6 +39,7 @@ export const RESOURCES = [
   "company_settings",
   "departments",
   "vehicles",
+  "leave",
 ] as const;
 
 export const ACTIONS = ["create", "read", "update", "delete"] as const;
