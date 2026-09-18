@@ -26,3 +26,25 @@ export function getSupabaseAnonKey(): string {
 export function getSupabaseServiceRoleKey(): string {
   return required("SUPABASE_SERVICE_ROLE_KEY", process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
+
+export function getFuelExternalAppPublicKey(): string {
+  return required("FUEL_EXTERNAL_APP_PUBLIC_KEY", process.env.FUEL_EXTERNAL_APP_PUBLIC_KEY).replace(/\\n/g, "\n");
+}
+
+export function getFuelExternalAppIssuer(): string {
+  return required("FUEL_EXTERNAL_APP_ISSUER", process.env.FUEL_EXTERNAL_APP_ISSUER);
+}
+
+export function getFuelExternalAppAudience(): string {
+  return required("FUEL_EXTERNAL_APP_AUDIENCE", process.env.FUEL_EXTERNAL_APP_AUDIENCE);
+}
+
+/**
+ * Server-only. Unlike the Fuel API's key pair (this system only ever holds
+ * the public half), this system both signs and verifies Employee App Access
+ * Tokens (ADR-0009), so a single shared HS256 secret is enough — never send
+ * this to a client or to the Employee App.
+ */
+export function getEmployeeAppJwtSecret(): string {
+  return required("EMPLOYEE_APP_JWT_SECRET", process.env.EMPLOYEE_APP_JWT_SECRET);
+}
