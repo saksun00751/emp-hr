@@ -132,8 +132,16 @@ The `fuel_records` permission-matrix resource governing Fuelings and Fueling Cor
 _Avoid_: Fuel Stock Permission
 
 **Worksite**:
-A named site location (ไซต์งาน) an Owner/Admin defines for the External App to later check Employees in/out against. Stored as lat/lng parsed from an admin-supplied Google Maps URL (only the `@lat,lng,zoom` link format is accepted) plus a radius in meters (10–5000) and a per-Worksite `enforce_radius` toggle. A permission-matrix resource (`worksites`) independent from Employees/Departments. Retiring one sets `is_active = false`; it is never hard-deleted. This system only stores Worksite config — it does not build check-in/out itself; that belongs to the External App.
-_Avoid_: Site, Location (ambiguous with the Thai address fields on Employee), Geofence (implies enforcement logic, which lives in the External App, not here)
+A named site location (ไซต์งาน) an Owner/Admin defines for Clock In/Out geofencing. Stored as lat/lng parsed from an admin-supplied Google Maps URL (only the `@lat,lng,zoom` link format is accepted) plus a radius in meters (10–5000) and a per-Worksite `enforce_radius` toggle. A permission-matrix resource (`worksites`) independent from Employees/Departments. Retiring one sets `is_active = false`; it is never hard-deleted.
+_Avoid_: Site, Location (ambiguous with the Thai address fields on Employee)
+
+**Home Worksite**:
+The one Worksite an Employment is pinned to (`employments.home_worksite_id`), read by Clock In/Out to know which Worksite's lat/lng/radius/`enforce_radius` to check against. An Employment has at most one; an unassigned Employment cannot Clock In. Not a free pick from the active Worksite list — see the Decisions log for why that earlier design was replaced.
+_Avoid_: Assigned Worksite, default site
+
+**Clock In / Clock Out**:
+An Employee App API action recording arrival/departure, geofence-checked against the Employee's Home Worksite via the immutable `person_id` from their Employee App Access Token — never a Worksite the request itself claims. Exactly one Clock In/Clock Out pair may be open (not yet clocked out) per Employee at any time, regardless of calendar date, enforced at the database level (`attendance_records`).
+_Avoid_: Check-in/check-out, punch, Attendance (the record; use this for the action)
 
 ## Decisions log
 
@@ -144,6 +152,7 @@ _Avoid_: Site, Location (ambiguous with the Thai address fields on Employee), Ge
 - External App Fueling integration uses a server API; the integration mechanism for all other domains remains deferred.
 - Fueling API identity is a 15-minute External App JWT verified with a public key; see ADR-0006.
 - Employee App API identity (all domains except Fueling) is a self-issued Employee App Access Token this system both signs and verifies (HS256), distinct from Fueling's externally-signed model; see ADR-0009.
+- Attendance (Clock In/Out) is built and enforced in this system, not the External App — this system now geofences against each Employment's single Home Worksite.
 - Fuel stock is an immutable atomic ledger with idempotent Fueling submissions; see ADR-0007.
 - Tanker Vehicle carries a separate one-to-one mobile Fuel Stock Point; see ADR-0008.
 - Employees have no `auth.users` row in this system — no login path here under any circumstance.
@@ -160,9 +169,9 @@ _Avoid_: Site, Location (ambiguous with the Thai address fields on Employee), Ge
 - Vehicle type is restricted to a fixed set (รถเก๋ง/กระบะ/ตู้/มอเตอร์ไซค์), not free text — revisit if new categories are needed.
 - An Employee's own detail/edit view shows their current Vehicle Assignment read-only; reassignment itself only happens from the Vehicle's own edit form.
 - The Vehicle list UI highlights a row when its tax-sticker or พรบ expiry is within 30 days (or already past) — a visual warning only, no automated notifications yet.
-- Worksite data is config-only in this system: it stores name, parsed lat/lng, radius, and the enforce_radius toggle for the External App to consume later; check-in/out itself and radius enforcement are the External App's responsibility, consistent with ADR-0001/0004 — no API is built for this yet.
+- ~~Worksite data is config-only in this system ... check-in/out itself and radius enforcement are the External App's responsibility ... no API is built for this yet.~~ Superseded: this system now builds and enforces Clock In/Out itself against each Employment's Home Worksite (Employee App API) — see the Home Worksite / Clock In / Clock Out terms above.
 - Google Maps URL parsing for a Worksite only accepts the `@lat,lng,zoom` link format; other formats (`?q=`, place-ID links) are rejected at input time — revisit if admins commonly paste incompatible link shapes.
-- A Worksite has no relationship to Employees (no assignment) — the External App is expected to let the Employee pick a Worksite at check-in time from the active list.
+- ~~A Worksite has no relationship to Employees (no assignment) — the External App is expected to let the Employee pick a Worksite at check-in time from the active list.~~ Superseded: an Employment is now pinned to one Home Worksite, and this system builds Clock In/Out itself (Employee App API) rather than deferring it to the External App — see the Home Worksite / Clock In / Clock Out terms above. A free pick-any-active-Worksite design would make the radius check meaningless (an Employee could always "clock in" at whichever active Worksite they're standing near).
 
 ## Resolved (previously open)
 
