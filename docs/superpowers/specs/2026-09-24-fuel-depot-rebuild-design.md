@@ -115,15 +115,17 @@ of each affected depot and raises if a rule is violated. Error codes raised
 | Code | Meaning |
 |---|---|
 | `FUEL_INSUFFICIENT` | balance would go below zero |
-| `FUEL_OVER_CAPACITY` | balance would exceed capacity |
+| `FUEL_OVER_CAPACITY` | balance would exceed capacity (also covers shrinking capacity below the balance) |
 | `FUEL_DEPOT_INACTIVE` | new record targets an inactive depot |
 | `FUEL_VEHICLE_INACTIVE` | vehicle is retired (`is_active = false`) |
 | `FUEL_TYPE_LOCKED` | changing fuel type of a depot that has records |
 | `FUEL_DEPOT_HAS_RECORDS` | deleting a depot that has records |
-| `FUEL_CAPACITY_BELOW_BALANCE` | depot capacity/opening balance edit breaks the range rule |
+| `FUEL_TYPE_INACTIVE` | new/changed depot uses an inactive fuel type |
+| `FUEL_TYPE_IN_USE` | deleting a fuel type that depots use |
+| `FUEL_NOT_FOUND` | record id does not exist |
 
-`detail` carries depot name, current balance and requested litres so the UI
-can show e.g. "คลัง A เหลือ 120.00 ลิตร ไม่พอจ่าย 200.00 ลิตร".
+`detail` carries the depot name, the balance the change would produce, and the capacity, so the UI
+can show e.g. "คลัง A มีน้ำมันไม่พอ ขาดอีก 80.00 ลิตร".
 
 ### Security
 
