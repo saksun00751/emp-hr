@@ -1,0 +1,163 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import type { FuelIssue } from "@/lib/fuel/issues";
+import { lastOdometerAction, saveIssueAction, type FuelActionState } from "./actions";
+import { useFuelForm } from "./form-options-context";
+import { fmtLitres, nowLocalInput, toLocalInput } from "./format";
+
+export function IssueDialog({
+  open,
+  onOpenChange,
+  issue,
+  defaultDepotId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  issue?: FuelIssue;
+  defaultDepotId?: string;
+}) {
+  const { options } = useFuelForm();
+  const [state, action, pending] = useActionState<FuelActionState, FormData>(saveIssueAction, {});
+  const [vehicleId, setVehicleId] = useState(issue?.vehicleId ?? "");
+  const [employeeId, setEmployeeId] = useState(issue?.employeeId ?? "");
+  const [lastOdometer, setLastOdometer] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (state.notice) {
+      toast.success(state.notice);
+      queueMicrotask(() => onOpenChange(false));
+    }
+  }, [state, onOpenChange]);
+
+  useEffect(() => {
+    if (!vehicleId) return;
+    let cancelled = false;
+    lastOdometerAction(vehicleId, issue?.id ?? null).then((value) => {
+      if (!cancelled) setLastOdometer(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [vehicleId, issue?.id]);
+
+  function chooseVehicle(id: string) {
+    setVehicleId(id);
+    const assignee = options.vehicles.find((v) => v.id === id)?.assignedEmployeeId;
+    if (assignee) setEmployeeId(assignee);
+  }
+
+  const editingInactiveDepot = issue && !options.depots.some((d) => d.id === issue.depotId);
+  const editingRetiredVehicle = issue && !options.vehicles.some((v) => v.id === issue.vehicleId);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{issue ? "แก้ไขรายการจ่ายน้ำมัน" : "จ่ายน้ำมันเข้ารถ"}</DialogTitle>
+        </DialogHeader>
+        <form action={action} className="flex flex-col gap-3">
+          {issue && <input type="hidden" name="id" value={issue.id} />}
+          {issue?.photoPath && <input type="hidden" name="existingPhotoPath" value={issue.photoPath} />}
+
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="depotId">คลัง</Label>
+            <NativeSelect id="depotId" name="depotId" required defaultValue={issue?.depotId ?? defaultDepotId ?? ""}>
+              <NativeSelectOption value="" disabled>
+                เลือกคลัง
+              </NativeSelectOption>
+              {editingInactiveDepot && <NativeSelectOption value={issue.depotId}>คลังที่ปิดใช้งาน (เดิม)</NativeSelectOption>}
+              {options.depots.map((d) => (
+                <NativeSelectOption key={d.id} value={d.id}>
+                  {d.name} · {d.fuelTypeName} · คงเหลือ {fmtLitres(d.balanceLitres)} ลิตร
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="vehicleId">รถ</Label>
+              <NativeSelect id="vehicleId" name="vehicleId" required value={vehicleId} onChange={(e) => chooseVehicle(e.target.value)}>
+                <NativeSelectOption value="" disabled>
+                  เลือกรถ
+                </NativeSelectOption>
+                {editingRetiredVehicle && <NativeSelectOption value={issue.vehicleId}>รถที่ปลดระวาง (เดิม)</NativeSelectOption>}
+                {options.vehicles.map((v) => (
+                  <NativeSelectOption key={v.id} value={v.id}>
+                    {v.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="employeeId">ผู้รับน้ำมัน</Label>
+              <NativeSelect id="employeeId" name="employeeId" required value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
+                <NativeSelectOption value="" disabled>
+                  เลือกพนักงาน
+                </NativeSelectOption>
+                {options.employees.map((p) => (
+                  <NativeSelectOption key={p.id} value={p.id}>
+                    {p.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="issuedAt">วันเวลาที่เติม</Label>
+              <Input
+                id="issuedAt"
+                name="issuedAt"
+                type="datetime-local"
+                required
+                defaultValue={issue ? toLocalInput(issue.issuedAt) : nowLocalInput()}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="litres">จำนวน (ลิตร)</Label>
+              <Input id="litres" name="litres" inputMode="decimal" required defaultValue={issue ? String(issue.litres) : ""} />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="odometer">เลขไมล์ / ชั่วโมงเครื่อง (ไม่บังคับ)</Label>
+            <Input id="odometer" name="odometer" inputMode="decimal" defaultValue={issue?.odometer ?? ""} />
+            {vehicleId && (
+              <p className="text-xs text-muted-foreground">
+                ครั้งก่อน: {lastOdometer === null ? "ยังไม่มีข้อมูล" : lastOdometer.toLocaleString("en-US")}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="photo">รูปหลักฐาน {issue?.photoPath ? "(มีรูปแล้ว — เลือกใหม่เพื่อแทนที่)" : "(ไม่บังคับ)"}</Label>
+            <Input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="note">หมายเหตุ</Label>
+            <Input id="note" name="note" defaultValue={issue?.note ?? ""} />
+          </div>
+
+          {state.error && (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              {state.error}
+            </p>
+          )}
+          <Button type="submit" disabled={pending} className="self-start">
+            {pending ? "กำลังบันทึก..." : "บันทึก"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
