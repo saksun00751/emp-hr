@@ -61,14 +61,20 @@ interface BalanceRow {
   balance_litres: number;
 }
 
+/** Chunked so a long depot list never exceeds PostgREST's URL length limit. */
+const BALANCE_CHUNK = 100;
+
 async function readBalances(ids: string[]): Promise<Map<string, BalanceRow>> {
-  if (ids.length === 0) return new Map();
-  const { data, error } = await serviceRole()
-    .from("fuel_depot_balances")
-    .select("depot_id, received_litres, issued_litres, balance_litres")
-    .in("depot_id", ids);
-  if (error) throw new Error(error.message);
-  return new Map((data as BalanceRow[]).map((row) => [row.depot_id, row]));
+  const balances = new Map<string, BalanceRow>();
+  for (let i = 0; i < ids.length; i += BALANCE_CHUNK) {
+    const { data, error } = await serviceRole()
+      .from("fuel_depot_balances")
+      .select("depot_id, received_litres, issued_litres, balance_litres")
+      .in("depot_id", ids.slice(i, i + BALANCE_CHUNK));
+    if (error) throw new Error(error.message);
+    for (const row of data as BalanceRow[]) balances.set(row.depot_id, row);
+  }
+  return balances;
 }
 
 function toDepot(row: DepotRow, balance: BalanceRow | undefined): FuelDepot {
