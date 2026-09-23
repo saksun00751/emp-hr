@@ -9,7 +9,7 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 /**
  * Integration tests for the Employee App Route Handlers themselves — the
  * first of their kind in this repo (ticket 02 of the emp-app spec; no prior
- * art existed for app/api/ or lib/fuel-api-auth.ts). Kept thin on purpose:
+ * art existed for app/api/). Kept thin on purpose:
  * these prove the HTTP contract (status codes, request/response shape) and
  * that `requireEmployeeApp`/login-issued tokens actually work end to end.
  * Deep business-rule assertions belong in tests/integration/employee-auth.test.ts

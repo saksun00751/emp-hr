@@ -1,6 +1,6 @@
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 
-/** Same shape as lib/leave-attachments.ts's uploadLeaveAttachment / lib/fuel-evidence.ts's uploadFuelEvidence. */
+/** Same shape as lib/leave-attachments.ts's uploadLeaveAttachment. */
 const ALLOWED_TYPES = new Set(["application/pdf"]);
 
 export async function uploadPayslipFile(personId: string, payPeriod: string, file: File): Promise<string> {

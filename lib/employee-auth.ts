@@ -32,8 +32,8 @@ const EMPLOYEE_AUTH_ERROR_MESSAGES: Record<EmployeeAuthErrorCode, string> = {
 };
 
 /**
- * Same `.code` shape as `EmployeeAppAuthError`/`FuelApiAuthError`. Message
- * defaults to a fixed one per code, same as those two, but can be
+ * Same `.code` shape as `EmployeeAppAuthError`. Message
+ * defaults to a fixed one per code, same as that one, but can be
  * overridden — `invalid_password` needs `validateAppPassword`'s specific
  * reason (empty vs. too short), the same way `AttendanceError`'s
  * `out_of_radius` needs a dynamic distance figure.

@@ -1,6 +1,6 @@
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 
-/** Same shape as lib/fuel-evidence.ts's uploadFuelEvidence, extended to also accept PDFs. */
+/** Accepts images and PDFs up to 10 MB. */
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
 export async function uploadLeaveAttachment(personId: string, file: File): Promise<string> {

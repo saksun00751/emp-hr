@@ -3,12 +3,9 @@ import { getEmployeeAppJwtSecret } from "./supabase/env";
 
 /**
  * Employee App Access Token issuance/verification (ADR-0009, CONTEXT.md).
- * Distinct from `lib/fuel-api-auth.ts`'s `requireFuelEmployee`: the Fuel API
- * only ever verifies a token signed elsewhere (RS256, public key only,
- * ADR-0006), while this system both signs and verifies Employee App Access
- * Tokens itself (HS256, a single shared secret) since there is no external
- * signer for this domain — the Employee App Credential's bcrypt hash never
- * leaves this system (ADR-0004).
+ * This system both signs and verifies Employee App Access Tokens itself
+ * (HS256, a single shared secret) — the Employee App Credential's bcrypt
+ * hash never leaves this system (ADR-0004).
  */
 
 export const EMPLOYEE_APP_JWT_ISSUER = "emp-hr";
@@ -43,7 +40,7 @@ export async function signEmployeeAppAccessToken(personId: string): Promise<stri
 /**
  * Verifies an Employee App Access Token's `Authorization: Bearer` header and
  * returns the Employee's `person_id`. Every Employee App Route Handler
- * (attendance, leave, payslips, profile — everything except Fueling) should
+ * (attendance, leave, payslips, profile) should
  * call this first and never trust an identity claim from the request body.
  */
 export async function requireEmployeeApp(request: Request): Promise<string> {

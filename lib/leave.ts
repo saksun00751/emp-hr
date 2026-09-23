@@ -31,8 +31,7 @@ export { PermissionDeniedError } from "./permissions";
  *
  * Approving a request is the one place balance and request state must move
  * together atomically — done in the `decide_leave_request` Postgres
- * function (same "business rule lives in a transactional function" shape
- * as `post_fueling`, ADR-0007), not read-then-write here.
+ * function (business rule lives in a transactional function), not read-then-write here.
  */
 
 function requireCan(supabase: SupabaseClient, action: Action) {
