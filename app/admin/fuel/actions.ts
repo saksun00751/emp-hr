@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { bangkokLocalToIso } from "@/lib/attendance-admin";
+import { requireFuel } from "@/lib/fuel/access";
 import { uploadFuelAttachment } from "@/lib/fuel/attachments";
 import { deleteDepot, saveDepot, setDepotActive } from "@/lib/fuel/depots";
 import { deleteFuelType, saveFuelType } from "@/lib/fuel/fuel-types";
@@ -27,6 +28,15 @@ function file(formData: FormData, key: string): File | null {
   return value instanceof File && value.size > 0 ? value : null;
 }
 
+/**
+ * A client-submitted "existing" file path is only honoured when it equals the
+ * path already stored on this record; anything else clears the file. This
+ * stops a caller attaching another record's file (or any bucket object).
+ */
+async function keptPath(submitted: string | null, stored: string | null | undefined): Promise<string | null> {
+  return submitted && submitted === (stored ?? null) ? submitted : null;
+}
+
 function fail(err: unknown, fallback: string): FuelActionState {
   return { error: err instanceof Error ? err.message : fallback };
 }
@@ -40,8 +50,12 @@ export async function saveReceiptAction(_prev: FuelActionState, formData: FormDa
   const supabase = await createServerActionSupabaseClient();
   const id = str(formData, "id");
   try {
+    // Gate before any upload: this action is a public endpoint.
+    await requireFuel(supabase, "fuel_stock", id ? "update" : "create");
     const upload = file(formData, "attachment");
-    const attachmentPath = upload ? await uploadFuelAttachment("receipts", upload) : str(formData, "existingAttachmentPath");
+    const attachmentPath = upload
+      ? await uploadFuelAttachment("receipts", upload)
+      : await keptPath(str(formData, "existingAttachmentPath"), id ? (await getReceipt(supabase, id))?.attachmentPath : null);
     await saveReceipt(supabase, {
       id,
       depotId: str(formData, "depotId") ?? "",
@@ -63,8 +77,11 @@ export async function saveIssueAction(_prev: FuelActionState, formData: FormData
   const supabase = await createServerActionSupabaseClient();
   const id = str(formData, "id");
   try {
+    await requireFuel(supabase, "fuel_records", id ? "update" : "create");
     const upload = file(formData, "photo");
-    const photoPath = upload ? await uploadFuelAttachment("issues", upload) : str(formData, "existingPhotoPath");
+    const photoPath = upload
+      ? await uploadFuelAttachment("issues", upload)
+      : await keptPath(str(formData, "existingPhotoPath"), id ? (await getIssue(supabase, id))?.photoPath : null);
     await saveIssue(supabase, {
       id,
       depotId: str(formData, "depotId") ?? "",
