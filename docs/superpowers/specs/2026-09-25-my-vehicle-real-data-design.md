@@ -27,9 +27,9 @@ Anything with no real data source is removed from the screen, not faked.
   - `vehicles` gains nullable `type_id`, `brand_id`, `model_id` (FKs, `on delete restrict`).
   - Backfill: create catalog rows from distinct existing `vehicles.brand` / `model` / `vehicle_type` values
     (type enum values mapped to Thai names from `VEHICLE_TYPE_LABELS`) and set the ids on every vehicle.
-  - Old `brand`, `model`, `vehicle_type` columns stay as fallback until the backfill is verified; dropping
-    them is a follow-up, not part of this work. The existing `vehicle_type` check constraint is relaxed so
-    new catalog types do not violate it.
+  - Old `brand`, `model` text columns stay and are kept in sync with the catalogs by DB triggers (other code
+    uses them for labels); `vehicle_type` becomes a nullable unused legacy column (check constraint dropped).
+    Dropping the legacy columns is a follow-up.
   - RLS on the new tables mirrors `vehicles` (owner or `vehicles` grants: read/create/update/delete), plus the
     `is_active_and_password_ready` restrictive guard.
 - `lib/vehicle-catalog.ts`: list/create/update/deactivate for the three catalogs, gated by the existing
@@ -38,7 +38,7 @@ Anything with no real data source is removed from the screen, not faked.
   reference, pickers hide inactive entries). Duplicate names -> Thai error.
 - `lib/vehicles.ts`: create/update take `typeId`, `brandId`, `modelId` (model must belong to brand);
   reads return the catalog names.
-- Admin UI: `/admin/vehicles/catalog` with three tabs (ประเภท / ยี่ห้อ / รุ่น): add, rename, activate/deactivate.
+- Admin UI: `/admin/vehicles/catalog` with three sections (ประเภท / ยี่ห้อ / รุ่น): add, rename, activate/deactivate.
   Server actions are thin wrappers, as in `app/admin/vehicles/actions.ts`. The vehicle create/edit forms use
   dropdowns; the model dropdown is filtered by the chosen brand.
 - Tests (`tests/unit/`): duplicate names, model-brand consistency, inactive entries hidden from pickers,
@@ -56,7 +56,7 @@ Auth via `requireEmployeeApp`; errors via the same handler style as the other ve
     "licensePlate": "1กข 1234",
     "brand": "Isuzu",
     "model": "D-Max",
-    "type": "กระบะ",
+    "type": "กระบะ",   // null when the vehicle has no catalog type
     "assignedTo": "นาย ทดสอบ วีคอนเนค",
     "taxExpiryDate": "2026-11-02",
     "insuranceExpiryDate": "2027-01-14",
@@ -77,8 +77,8 @@ Auth via `requireEmployeeApp`; errors via the same handler style as the other ve
 - No assigned active vehicle -> `{ "data": null }` (distinct from a load error).
 - Vehicle: `vehicles` where `assigned_employee_id = personId and is_active`, joined to the catalogs.
 - Odometer: reuse `latestOdometer` from `lib/fuel/app-issues.ts` (export it; do not duplicate).
-- Repairs: `repair_requests` for that `vehicle_id`. `yearCount` / `yearCost` count `status = 'done'` in the current
-  calendar year (Bangkok time). `recent` = latest 20 of any status. `cost` may be null.
+- Repairs: `repair_requests` for that `vehicle_id`. `yearCount` / `yearCost` count `status = 'approved'` (repairs are approval
+  requests: pending/approved/rejected/cancelled) dated in the current calendar year (Bangkok time). `recent` = latest 20 of any status. `cost` may be null.
 - `assignedTo`: the person's name from `people`.
 - `home` is not changed.
 - Tests: no vehicle, previous-year repairs excluded, no odometer, retired vehicle not returned.
@@ -120,3 +120,9 @@ repair", odometer at repair time. Add columns and extend the endpoint later if w
 - The test account currently has no assigned vehicle; verification needs one assigned via `/admin/vehicles`.
 - The migration runs against the hosted Supabase DB (per `.env.local`); apply deliberately and back up first.
 - Old `brand`/`model`/`vehicle_type` columns remain until backfill is verified.
+
+## Amendments (2026-09-25, from reading the code while planning)
+
+- Repair status vocabulary is `pending|approved|rejected|cancelled`; year stats use `approved`.
+- Endpoint `type` may be null. Catalog UI is three sections, not tabs.
+- Implementation plan: `docs/superpowers/plans/2026-09-25-my-vehicle-real-data.md`.
