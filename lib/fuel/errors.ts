@@ -60,8 +60,8 @@ export function fuelErrorMessage(error: DbError): string {
       return "คลังต้นทางและปลายทางต้องเป็นคนละคลัง";
     case "FUEL_TYPE_MISMATCH":
       return "ชนิดน้ำมันของสองคลังไม่ตรงกัน";
-    case "FUEL_VEHICLE_ALREADY_LINKED":
-      return "รถคันนี้ผูกกับคลังอื่นแล้ว";
+    case "FUEL_KEEPER_INVALID":
+      return "ผู้ดูแลคลังที่เลือกไม่ถูกต้อง กรุณาเลือกพนักงานใหม่";
     case "FUEL_NOT_FOUND":
       return "ไม่พบรายการนี้";
   }

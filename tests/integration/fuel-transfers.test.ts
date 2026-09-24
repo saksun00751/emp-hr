@@ -6,12 +6,12 @@ import { monthlySummary, monthlySummaryCsv } from "@/lib/fuel/reports";
 import { deleteTransfer, getTransfer, saveTransfer, type SaveTransferInput } from "@/lib/fuel/transfers";
 import { PermissionDeniedError } from "@/lib/permissions";
 import { serviceRole } from "@/lib/fuel/access";
-import { adminSession, ownerSession, seedFuelType, seedVehicle, unique } from "./fuel-helpers";
+import { adminSession, ownerSession, seedFuelType, seedPerson, unique } from "./fuel-helpers";
 
 async function setup(opening = 500) {
   const { supabase, id: ownerId } = await ownerSession();
   const fuelTypeId = await seedFuelType();
-  const make = (openingBalanceLitres: number, vehicleId: string | null = null) =>
+  const make = (openingBalanceLitres: number, keeperPersonIds: string[] | null = null) =>
     saveDepot(supabase, {
       name: unique("คลัง"),
       fuelTypeId,
@@ -19,7 +19,7 @@ async function setup(opening = 500) {
       lowStockLitres: 0,
       openingBalanceLitres,
       isActive: true,
-      vehicleId,
+      keeperPersonIds,
     });
   return { supabase, ownerId, fuelTypeId, from: await make(opening), to: await make(0), make };
 }
@@ -146,33 +146,30 @@ describe("fuel transfers (services)", () => {
   });
 });
 
-describe("vehicle-linked depots (services)", () => {
-  it("links a vehicle and reports its label", async () => {
+describe("depot keepers (services)", () => {
+  it("stores keepers on the depot and reports their names", async () => {
     const ctx = await setup();
-    const vehicleId = await seedVehicle();
-    const id = await ctx.make(0, vehicleId);
+    const person = await seedPerson();
+    const id = await ctx.make(0, [person]);
     const depot = await getDepot(ctx.supabase, id);
-    expect(depot?.vehicleId).toBe(vehicleId);
-    expect(depot?.vehicleLabel).toMatch(/ · Isuzu D-Max$/);
-    expect((await getDepot(ctx.supabase, ctx.from))).toMatchObject({ vehicleId: null, vehicleLabel: null });
+    expect(depot?.keeperPersonIds).toEqual([person]);
+    expect(depot?.keeperNames).toEqual([expect.stringContaining("ทดสอบ")]);
+    expect(await getDepot(ctx.supabase, ctx.from)).toMatchObject({ keeperPersonIds: [], keeperNames: [] });
   });
 
-  it("rejects a second depot for the same vehicle and an inactive vehicle", async () => {
+  it("rejects an unknown person as keeper", async () => {
     const ctx = await setup();
-    const vehicleId = await seedVehicle();
-    await ctx.make(0, vehicleId);
-    await expect(ctx.make(0, vehicleId)).rejects.toMatchObject({ code: "FUEL_VEHICLE_ALREADY_LINKED" });
-    await expect(ctx.make(0, await seedVehicle(false))).rejects.toMatchObject({ code: "FUEL_VEHICLE_INACTIVE" });
+    await expect(ctx.make(0, [crypto.randomUUID()])).rejects.toMatchObject({ code: "FUEL_KEEPER_INVALID" });
   });
 
-  it("keeps the link when a depot is deactivated and re-activated", async () => {
+  it("keeps the keepers when a depot is deactivated and re-activated", async () => {
     const ctx = await setup();
-    const vehicleId = await seedVehicle();
-    const id = await ctx.make(0, vehicleId);
+    const person = await seedPerson();
+    const id = await ctx.make(0, [person]);
     await setDepotActive(ctx.supabase, id, false);
-    expect((await getDepot(ctx.supabase, id))?.vehicleId).toBe(vehicleId);
+    expect((await getDepot(ctx.supabase, id))?.keeperPersonIds).toEqual([person]);
     await setDepotActive(ctx.supabase, id, true);
-    expect((await getDepot(ctx.supabase, id))?.vehicleId).toBe(vehicleId);
+    expect((await getDepot(ctx.supabase, id))?.keeperPersonIds).toEqual([person]);
   });
 
   it("cannot delete a depot that has transfers", async () => {

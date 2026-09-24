@@ -11,6 +11,9 @@ export interface FuelReceipt {
   supplierName: string | null;
   documentNo: string | null;
   attachmentPath: string | null;
+  /** Documents 2-3 of a receipt recorded from the app; back-office edits keep them. */
+  extraAttachmentPaths: string[];
+  recordedVia: "admin" | "app";
   note: string | null;
 }
 
@@ -28,7 +31,7 @@ export interface SaveReceiptInput {
 }
 
 const COLUMNS =
-  "id, depot_id, received_at, litres, unit_price, total_amount, supplier_name, document_no, attachment_path, note";
+  "id, depot_id, received_at, litres, unit_price, total_amount, supplier_name, document_no, attachment_path, extra_attachment_paths, recorded_via, note";
 
 interface ReceiptRow {
   id: string;
@@ -40,6 +43,8 @@ interface ReceiptRow {
   supplier_name: string | null;
   document_no: string | null;
   attachment_path: string | null;
+  extra_attachment_paths: string[] | null;
+  recorded_via: "admin" | "app";
   note: string | null;
 }
 
@@ -54,6 +59,8 @@ function toReceipt(row: ReceiptRow): FuelReceipt {
     supplierName: row.supplier_name,
     documentNo: row.document_no,
     attachmentPath: row.attachment_path,
+    extraAttachmentPaths: row.extra_attachment_paths ?? [],
+    recordedVia: row.recorded_via,
     note: row.note,
   };
 }

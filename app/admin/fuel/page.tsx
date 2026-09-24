@@ -55,7 +55,6 @@ export default async function FuelOverviewPage() {
                         <CardTitle>{d.name}</CardTitle>
                         <p className="text-sm text-muted-foreground">
                           {d.fuelTypeName}
-                          {d.vehicleLabel && ` · รถ ${d.vehicleLabel}`}
                         </p>
                       </div>
                       {d.isLow && <Badge variant="destructive">ใกล้หมด</Badge>}

@@ -17,10 +17,10 @@ export interface FuelDepot {
   balanceLitres: number;
   /** balance <= low-stock threshold */
   isLow: boolean;
-  /** Vehicle whose cargo tank this depot is (ADR-0012); null for a plain depot. */
-  vehicleId: string | null;
-  /** "plate · brand model" of the linked vehicle; null when unlinked. */
-  vehicleLabel: string | null;
+  /** Employees (people ids) who keep this depot from the Employee App (ADR-0013). */
+  keeperPersonIds: string[];
+  /** Display names of the keepers, in the same order as `keeperPersonIds`. */
+  keeperNames: string[];
 }
 
 export interface SaveDepotInput {
@@ -31,8 +31,8 @@ export interface SaveDepotInput {
   lowStockLitres: number;
   openingBalanceLitres: number;
   isActive: boolean;
-  /** Link the depot to an active vehicle (one depot per vehicle). null unlinks. */
-  vehicleId?: string | null;
+  /** undefined/null = leave the keepers unchanged, [] = clear, otherwise replace. */
+  keeperPersonIds?: string[] | null;
 }
 
 export interface LedgerRow {
@@ -46,7 +46,7 @@ export interface LedgerRow {
   label: string;
   hasFile: boolean;
   recordedBy: string | null;
-  /** Receipts: 0 or 1. Issues and transfers: photo 1 plus extra photos. For transfers `label` is the other depot. */
+  /** Receipts: photo 1 plus extra documents. Issues and transfers: photo 1 plus extra photos. For transfers `label` is the other depot. */
   fileCount: number;
   /** Issues recorded through the Employee App; null otherwise. */
   meterBefore: number | null;
@@ -55,7 +55,7 @@ export interface LedgerRow {
 }
 
 const DEPOT_COLUMNS =
-  "id, name, fuel_type_id, capacity_litres, low_stock_litres, opening_balance_litres, is_active, vehicle_id, fuel_types(name)";
+  "id, name, fuel_type_id, capacity_litres, low_stock_litres, opening_balance_litres, is_active, keeper_person_ids, fuel_types(name)";
 
 interface DepotRow {
   id: string;
@@ -65,7 +65,7 @@ interface DepotRow {
   low_stock_litres: number;
   opening_balance_litres: number;
   is_active: boolean;
-  vehicle_id: string | null;
+  keeper_person_ids: string[];
   fuel_types: { name: string } | null;
 }
 
@@ -94,27 +94,29 @@ async function readBalances(ids: string[]): Promise<Map<string, BalanceRow>> {
   return balances;
 }
 
-/**
- * Labels for linked vehicles. Read with the service role: a stock reader is
- * not guaranteed `vehicles:read`, and the caller was already gated.
- */
-async function readVehicleLabels(rows: DepotRow[]): Promise<Map<string, string>> {
-  const ids = [...new Set(rows.map((row) => row.vehicle_id).filter((id): id is string => !!id))];
-  const labels = new Map<string, string>();
-  for (let i = 0; i < ids.length; i += BALANCE_CHUNK) {
-    const { data, error } = await serviceRole()
-      .from("vehicles")
-      .select("id, license_plate, brand, model")
-      .in("id", ids.slice(i, i + BALANCE_CHUNK));
-    if (error) throw new Error(error.message);
-    for (const v of data ?? []) labels.set(v.id, `${v.license_plate} · ${v.brand} ${v.model}`);
-  }
-  return labels;
+function personName(p: { first_name: string; last_name: string; nickname: string | null }) {
+  return `${p.first_name} ${p.last_name}`.trim();
 }
 
-function toDepot(row: DepotRow, balance: BalanceRow | undefined, vehicleLabels: Map<string, string>): FuelDepot {
+/** Display names for keeper ids. Service role: the caller was already gated on fuel reads. */
+async function readKeeperNames(rows: DepotRow[]): Promise<Map<string, string>> {
+  const ids = [...new Set(rows.flatMap((row) => row.keeper_person_ids ?? []))];
+  const names = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += BALANCE_CHUNK) {
+    const { data, error } = await serviceRole()
+      .from("people")
+      .select("id, first_name, last_name, nickname")
+      .in("id", ids.slice(i, i + BALANCE_CHUNK));
+    if (error) throw new Error(error.message);
+    for (const p of data ?? []) names.set(p.id, personName(p));
+  }
+  return names;
+}
+
+function toDepot(row: DepotRow, balance: BalanceRow | undefined, keeperNames: Map<string, string>): FuelDepot {
   const balanceLitres = Number(balance?.balance_litres ?? row.opening_balance_litres);
   const lowStockLitres = Number(row.low_stock_litres);
+  const keeperIds = row.keeper_person_ids ?? [];
   return {
     id: row.id,
     name: row.name,
@@ -130,8 +132,8 @@ function toDepot(row: DepotRow, balance: BalanceRow | undefined, vehicleLabels: 
     transferredOutLitres: Number(balance?.transferred_out_litres ?? 0),
     balanceLitres,
     isLow: balanceLitres <= lowStockLitres,
-    vehicleId: row.vehicle_id,
-    vehicleLabel: row.vehicle_id ? (vehicleLabels.get(row.vehicle_id) ?? null) : null,
+    keeperPersonIds: keeperIds,
+    keeperNames: keeperIds.map((id) => keeperNames.get(id) ?? ""),
   };
 }
 
@@ -146,8 +148,8 @@ export async function listDepots(
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as DepotRow[];
-  const [balances, vehicleLabels] = await Promise.all([readBalances(rows.map((row) => row.id)), readVehicleLabels(rows)]);
-  return rows.map((row) => toDepot(row, balances.get(row.id), vehicleLabels));
+  const [balances, keeperNames] = await Promise.all([readBalances(rows.map((row) => row.id)), readKeeperNames(rows)]);
+  return rows.map((row) => toDepot(row, balances.get(row.id), keeperNames));
 }
 
 export async function getDepot(supabase: SupabaseClient, id: string): Promise<FuelDepot | null> {
@@ -156,8 +158,8 @@ export async function getDepot(supabase: SupabaseClient, id: string): Promise<Fu
   if (error) throw new Error(error.message);
   if (!data) return null;
   const row = data as unknown as DepotRow;
-  const [balances, vehicleLabels] = await Promise.all([readBalances([row.id]), readVehicleLabels([row])]);
-  return toDepot(row, balances.get(row.id), vehicleLabels);
+  const [balances, keeperNames] = await Promise.all([readBalances([row.id]), readKeeperNames([row])]);
+  return toDepot(row, balances.get(row.id), keeperNames);
 }
 
 function requireNumber(value: number, message: string) {
@@ -185,14 +187,14 @@ export async function saveDepot(supabase: SupabaseClient, input: SaveDepotInput)
     p_low_stock: lowStock,
     p_opening: opening,
     p_is_active: input.isActive,
-    p_vehicle_id: input.vehicleId ?? null,
+    p_keeper_ids: input.keeperPersonIds ?? null,
   });
 }
 
 export async function setDepotActive(supabase: SupabaseClient, id: string, isActive: boolean): Promise<void> {
   const depot = await getDepot(supabase, id);
   if (!depot) throw new Error("ไม่พบคลังนี้");
-  await saveDepot(supabase, { ...depot, id, isActive });
+  await saveDepot(supabase, { ...depot, id, isActive, keeperPersonIds: null });
 }
 
 export async function deleteDepot(supabase: SupabaseClient, id: string): Promise<void> {
@@ -251,37 +253,36 @@ export async function listLedger(
   }));
 }
 
-export interface LinkableVehicle {
+export interface KeeperCandidate {
   id: string;
-  label: string;
+  name: string;
 }
 
 /**
- * Vehicles a depot may be linked to (ADR-0012): active vehicles not linked to
- * another depot, plus the one the given depot is linked to now. Read with the
- * service role after the `fuel_stock:read` gate (a depot editor is not
- * guaranteed `vehicles:read`).
+ * Employees who may be assigned as depot keepers: people with a probation or
+ * active employment, not anonymized. Read with the service role after the
+ * `fuel_stock:read` gate (a depot editor is not guaranteed `employees:read`).
  */
-export async function listLinkableVehicles(
-  supabase: SupabaseClient,
-  currentDepotId?: string | null
-): Promise<LinkableVehicle[]> {
+export async function listKeeperCandidates(supabase: SupabaseClient): Promise<KeeperCandidate[]> {
   await requireFuel(supabase, "fuel_stock", "read");
-  const admin = serviceRole();
-  const [vehicles, linked] = await Promise.all([
-    admin.from("vehicles").select("id, license_plate, brand, model, is_active").order("license_plate"),
-    admin.from("fuel_depots").select("id, vehicle_id").not("vehicle_id", "is", null),
-  ]);
-  if (vehicles.error) throw new Error(vehicles.error.message);
-  if (linked.error) throw new Error(linked.error.message);
-
-  const takenByOthers = new Set(
-    (linked.data ?? []).filter((d) => d.id !== currentDepotId).map((d) => d.vehicle_id as string)
-  );
-  const current = new Set(
-    (linked.data ?? []).filter((d) => d.id === currentDepotId).map((d) => d.vehicle_id as string)
-  );
-  return (vehicles.data ?? [])
-    .filter((v) => !takenByOthers.has(v.id) && (v.is_active || current.has(v.id)))
-    .map((v) => ({ id: v.id, label: `${v.license_plate} · ${v.brand} ${v.model}` }));
+  const byId = new Map<string, KeeperCandidate>();
+  // Paged: PostgREST cuts a single response at its max-rows setting.
+  const PAGE = 500;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await serviceRole()
+      .from("employments")
+      .select("id, people!inner(id, first_name, last_name, nickname, anonymized_at)")
+      .in("status", ["probation", "active"])
+      .is("people.anonymized_at", null)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const row of (data ?? []) as unknown as Array<{
+      people: { id: string; first_name: string; last_name: string; nickname: string | null };
+    }>) {
+      byId.set(row.people.id, { id: row.people.id, name: personName(row.people) });
+    }
+    if ((data?.length ?? 0) < PAGE) break;
+  }
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, "th"));
 }

@@ -32,7 +32,7 @@ describe("fuelErrorMessage", () => {
     ["FUEL_NOT_FOUND", {}, "ไม่พบรายการนี้"],
     ["FUEL_SAME_DEPOT", {}, "คลังต้นทางและปลายทางต้องเป็นคนละคลัง"],
     ["FUEL_TYPE_MISMATCH", {}, "ชนิดน้ำมันของสองคลังไม่ตรงกัน"],
-    ["FUEL_VEHICLE_ALREADY_LINKED", {}, "รถคันนี้ผูกกับคลังอื่นแล้ว"],
+    ["FUEL_KEEPER_INVALID", {}, "ผู้ดูแลคลังที่เลือกไม่ถูกต้อง กรุณาเลือกพนักงานใหม่"],
   ])("maps %s", (message, d, expected) => {
     expect(fuelErrorMessage({ message, details: detail(d) })).toBe(expected);
   });
