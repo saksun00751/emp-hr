@@ -60,11 +60,11 @@ A kind of fuel the company stocks (e.g. ดีเซล, แก๊สโซฮ�
 _Avoid_: Fuel grade, product
 
 **Fuel Depot**:
-An admin-created, capacity-limited place where fuel is stored (คลังน้ำมัน). Holds one Fuel Type, a low-stock threshold and an opening balance. Its balance is always derived: opening balance + Fuel Receipts + Fuel Transfers in − Fuel Issues − Fuel Transfers out, and must stay between zero and capacity after every change. A depot with any receipt, issue or transfer is deactivated, never deleted. A depot may be linked to a Vehicle (see Vehicle-linked Fuel Depot).
+An admin-created, capacity-limited place where fuel is stored (คลังน้ำมัน). Holds one Fuel Type, a low-stock threshold and an opening balance. Its balance is always derived: opening balance + Fuel Receipts + Fuel Transfers in − Fuel Issues − Fuel Transfers out, and must stay between zero and capacity after every change. A depot with any receipt, issue or transfer is deactivated, never deleted. An admin may assign Employees to a depot as its keepers (see Fuel Depot Keeper).
 _Avoid_: Fuel Stock Point, warehouse, tank
 
 **Fuel Receipt**:
-Fuel bought from a supplier and received into one Fuel Depot: litres, Thai-baht unit price (4 decimals) with a system total (2 decimals), receipt date/time, optional free-text supplier name, optional document number (duplicates warn but are allowed), optional document file and note. Editable and deletable; every change is audited.
+Fuel bought from a supplier and received into one Fuel Depot: litres, Thai-baht unit price (4 decimals) with a system total (2 decimals), receipt date/time, optional free-text supplier name, optional document number (duplicates warn but are allowed), optional document file and note. Recorded either by back-office staff (`recorded_via = admin`) or by a Fuel Depot Keeper through the Employee App (`recorded_via = app`, final at once, with a unit price, 1 to 3 document photos and idempotent on a client request id). Editable and deletable by back-office staff only; every change is audited.
 _Avoid_: Fuel Supplier registry, stock adjustment
 
 **Fuel Issue**:
@@ -72,12 +72,12 @@ Fuel dispensed from one Fuel Depot into one active company Vehicle, recorded eit
 _Avoid_: Fueling, fuel allowance
 
 **Fuel Transfer**:
-Fuel moved from one active Fuel Depot to another active depot of the same Fuel Type in one step (ADR-0012): date/time, litres, optional note, and for app-recorded transfers meter before/after at the source dispenser and 1 to 3 photos. Final when recorded; editable and deletable by back-office staff only, audited. Both depots must stay between zero and capacity, and a depot's balance counts transfers in and out. Back-office staff may transfer between any two depots of the same Fuel Type in either direction; through the Employee App only the keeper of a Vehicle-linked Fuel Depot may transfer, and only into that depot (the destination comes from the token's Employee, never from the request).
+Fuel moved from one active Fuel Depot to another active depot of the same Fuel Type in one step (ADR-0012, keepers by ADR-0013): date/time, litres, optional note, and for app-recorded transfers meter before/after at the source dispenser and 1 to 3 photos. Final when recorded; editable and deletable by back-office staff only, audited. Both depots must stay between zero and capacity, and a depot's balance counts transfers in and out. Back-office staff may transfer between any two depots of the same Fuel Type in either direction; through the Employee App only a Fuel Depot Keeper may transfer, and only into a depot they keep (`to_depot_id` in the request must be one of theirs).
 _Avoid_: Stock adjustment, Fuel Issue to a depot
 
-**Vehicle-linked Fuel Depot**:
-A Fuel Depot linked to one Vehicle (at most one depot per vehicle, active vehicles only): the vehicle's cargo tank. The Employee holding that Vehicle Assignment is its keeper and may move fuel into it through the Employee App. The vehicle's own engine tank is separate and is still fuelled by an ordinary Fuel Issue. A vehicle backing an active depot cannot be retired until unlinked.
-_Avoid_: Tanker stock point
+**Fuel Depot Keeper**:
+An Employee an admin assigned to a Fuel Depot (ADR-0013). A depot may have many keepers and an Employee may keep several depots. Through the Employee App a keeper sees the depot menu, may receive fuel into the depots they keep (Fuel Receipt with price) and may transfer fuel into them from another depot of the same Fuel Type. A keeper may not transfer out, edit or delete records, or act on depots they do not keep. Fuel Issues stay open to every Employee. Replaces the earlier vehicle link (a depot as a Vehicle's cargo tank).
+_Avoid_: Depot owner, depot manager, Vehicle-linked Fuel Depot
 
 **Fuel Audit Log**:
 The record of every insert, update and delete on Fuel Types, Fuel Depots, Fuel Receipts, Fuel Issues and Fuel Transfers, with old and new values and the acting admin. It is the only history of edited or deleted fuel records.
@@ -111,7 +111,8 @@ _Avoid_: Check-in/check-out, punch, Attendance (the record; use this for the act
 - Password reset for Admins in phase 1 is Owner-driven (no self-service email-based reset), since Supabase's built-in reset targets the synthetic email, not Contact Email.
 - Employee App API identity is a self-issued Employee App Access Token this system both signs and verifies (HS256); see ADR-0009.
 - Fuel depot balances are derived from editable receipts/issues/transfers with a trigger-written audit log; see ADR-0010.
-- Fuel transfers between same-type depots and vehicle-linked depots (a truck's cargo tank, separate from its engine tank) replace ADR-0010's original "no transfers" rule; see ADR-0012.
+- Fuel transfers between same-type depots (a truck's cargo tank, separate from its engine tank) replace ADR-0010's original "no transfers" rule; see ADR-0012.
+- Fuel depot keepers (employees assigned to a depot by an admin) replace ADR-0012's depot-vehicle link and may also receive fuel from suppliers through the Employee App; see ADR-0013.
 - Attendance (Clock In/Out) is built and enforced in this system, not the External App — this system now geofences against each Employment's single Home Worksite.
 - Employees have no `auth.users` row in this system — no login path here under any circumstance.
 - Website Content is a fixed set of pre-defined pages with editable blocks (CMS-lite), not a dynamic page builder.

@@ -1,5 +1,7 @@
 # Fuel moves between depots through Fuel Transfers, and a depot can be a vehicle's cargo tank
 
+> ADR-0013 supersedes the vehicle-link part of this decision (depot keepers replace it); Fuel Transfers themselves stand.
+
 ADR-0010 ruled out transfers between depots: a depot's balance was opening + receipts − issues, and every litre left through an issue into a vehicle. That no longer fits. Some vehicles (fuel trucks) carry a tank whose fuel is later dispensed to other machines, and the driver refills that tank from a fixed depot. Recording this as an issue from the fixed depot would put the litres in the wrong place: they would appear consumed by the truck's engine while they are still stock.
 
 ## Decisions
