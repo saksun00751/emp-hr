@@ -72,6 +72,26 @@ describe("ledger app fields", () => {
     expect(byId.get(adminId)).toMatchObject({ fileCount: 1, hasFile: true, meterBefore: null, meterAfter: null, recordedVia: "admin" });
     expect(byId.get(receiptId)).toMatchObject({ fileCount: 1, hasFile: true, meterBefore: null, meterAfter: null, recordedVia: "admin" });
   });
+
+  it("names the employee (marked แอป) as the recorder of an app issue, and the admin for an admin issue", async () => {
+    const { supabase, depotId, vehicleId, personId } = await setup();
+    const path = `app/${personId}/${crypto.randomUUID()}.png`;
+    const appId = await callFuelRpc<string>("fuel_save_issue", {
+      p_actor: null, p_id: null, p_depot_id: depotId, p_vehicle_id: vehicleId, p_employee_id: personId,
+      p_issued_at: "2026-09-10T03:00:00.000Z", p_litres: 5, p_odometer: null, p_photo_path: path, p_note: null,
+      p_meter_before: 100, p_meter_after: 105, p_extra_photo_paths: [], p_via: "app",
+      p_person_actor: personId, p_client_request_id: crypto.randomUUID(),
+    });
+    const adminId = await saveIssue(supabase, {
+      depotId, vehicleId, employeeId: personId, issuedAt: "2026-09-11T03:00:00.000Z",
+      litres: 5, odometer: null, photoPath: null, note: null,
+    });
+
+    const rows = await listLedger(supabase, { depotId, fromIso: FROM, toIso: TO });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    expect(byId.get(appId)?.recordedBy).toMatch(/ \(แอป\)$/);
+    expect(byId.get(adminId)?.recordedBy).toMatch(/^fuel-owner-/);
+  });
 });
 
 describe("admin attachment path resolution", () => {
