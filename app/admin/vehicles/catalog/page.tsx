@@ -56,7 +56,6 @@ export default async function VehicleCatalogPage() {
           kind="type"
           title="ประเภทรถ"
           items={catalogs.types}
-          brands={catalogs.brands}
           canCreate={canCreate}
           canUpdate={canUpdate}
         />
@@ -64,7 +63,6 @@ export default async function VehicleCatalogPage() {
           kind="brand"
           title="ยี่ห้อรถ"
           items={catalogs.brands}
-          brands={catalogs.brands}
           canCreate={canCreate}
           canUpdate={canUpdate}
         />

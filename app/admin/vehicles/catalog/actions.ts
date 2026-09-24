@@ -15,6 +15,8 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 export interface CatalogActionState {
   error?: string;
   notice?: string;
+  /** Changes on every result so identical consecutive results still re-trigger effects. */
+  at?: number;
 }
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -31,7 +33,7 @@ export async function createCatalogItemAction(
   formData: FormData
 ): Promise<CatalogActionState> {
   const kind = formData.get("kind")?.toString();
-  if (!isCatalogKind(kind)) return { error: "ไม่พบประเภทรายการ" };
+  if (!isCatalogKind(kind)) return { error: "ไม่พบประเภทรายการ", at: Date.now() };
   const supabase = await createServerActionSupabaseClient();
   try {
     const item = await createCatalogItem(supabase, kind, {
@@ -39,9 +41,9 @@ export async function createCatalogItemAction(
       brandId: formData.get("brandId")?.toString() || null,
     });
     revalidate();
-    return { notice: `เพิ่ม${CATALOG_LABELS[kind]} "${item.name}" เรียบร้อยแล้ว` };
+    return { notice: `เพิ่ม${CATALOG_LABELS[kind]} "${item.name}" เรียบร้อยแล้ว`, at: Date.now() };
   } catch (err) {
-    return { error: errorMessage(err, `ไม่สามารถเพิ่ม${CATALOG_LABELS[kind]}ได้`) };
+    return { error: errorMessage(err, `ไม่สามารถเพิ่ม${CATALOG_LABELS[kind]}ได้`), at: Date.now() };
   }
 }
 
@@ -51,14 +53,14 @@ export async function renameCatalogItemAction(
 ): Promise<CatalogActionState> {
   const kind = formData.get("kind")?.toString();
   const id = formData.get("id")?.toString() ?? "";
-  if (!isCatalogKind(kind) || !id) return { error: "ไม่พบรายการ" };
+  if (!isCatalogKind(kind) || !id) return { error: "ไม่พบรายการ", at: Date.now() };
   const supabase = await createServerActionSupabaseClient();
   try {
     await renameCatalogItem(supabase, kind, id, formData.get("name")?.toString() ?? "");
     revalidate();
-    return { notice: "แก้ไขชื่อเรียบร้อยแล้ว" };
+    return { notice: "แก้ไขชื่อเรียบร้อยแล้ว", at: Date.now() };
   } catch (err) {
-    return { error: errorMessage(err, "ไม่สามารถแก้ไขชื่อได้") };
+    return { error: errorMessage(err, "ไม่สามารถแก้ไขชื่อได้"), at: Date.now() };
   }
 }
 
@@ -69,13 +71,13 @@ export async function setCatalogItemActiveAction(
   const kind = formData.get("kind")?.toString();
   const id = formData.get("id")?.toString() ?? "";
   const active = formData.get("active")?.toString() === "yes";
-  if (!isCatalogKind(kind) || !id) return { error: "ไม่พบรายการ" };
+  if (!isCatalogKind(kind) || !id) return { error: "ไม่พบรายการ", at: Date.now() };
   const supabase = await createServerActionSupabaseClient();
   try {
     await setCatalogItemActive(supabase, kind, id, active);
     revalidate();
-    return { notice: active ? "เปิดใช้งานแล้ว" : "ปิดใช้งานแล้ว" };
+    return { notice: active ? "เปิดใช้งานแล้ว" : "ปิดใช้งานแล้ว", at: Date.now() };
   } catch (err) {
-    return { error: errorMessage(err, "ไม่สามารถเปลี่ยนสถานะได้") };
+    return { error: errorMessage(err, "ไม่สามารถเปลี่ยนสถานะได้"), at: Date.now() };
   }
 }

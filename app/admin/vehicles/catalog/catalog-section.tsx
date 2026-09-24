@@ -26,14 +26,14 @@ function useToast(state: CatalogActionState, onSuccess?: () => void) {
       toast.error(state.error);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.notice, state.error]);
+  }, [state]);
 }
 
 export function CatalogSection({
   kind,
   title,
   items,
-  brands,
+  brands = [],
   canCreate,
   canUpdate,
 }: {
@@ -41,7 +41,7 @@ export function CatalogSection({
   title: string;
   items: CatalogItem[];
   /** Needed for models: the brand picker and the brand label on each row. */
-  brands: CatalogItem[];
+  brands?: CatalogItem[];
   canCreate: boolean;
   canUpdate: boolean;
 }) {
@@ -57,7 +57,7 @@ export function CatalogSection({
         <form ref={formRef} action={action} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="kind" value={kind} />
           {kind === "model" && (
-            <NativeSelect name="brandId" required defaultValue="" aria-label="ยี่ห้อ">
+            <NativeSelect name="brandId" required defaultValue="" aria-label="ยี่ห้อ" className="max-w-xs">
               <NativeSelectOption value="" disabled>
                 เลือกยี่ห้อ
               </NativeSelectOption>
@@ -70,11 +70,15 @@ export function CatalogSection({
                 ))}
             </NativeSelect>
           )}
-          <Input name="name" required placeholder={`ชื่อ${title}`} className="max-w-xs" />
+          <Input name="name" required placeholder={`ชื่อ${title}`} aria-label={`ชื่อ${title}`} className="max-w-xs" />
           <Button type="submit" disabled={pending}>
             <Plus /> {pending ? "กำลังเพิ่ม..." : "เพิ่ม"}
           </Button>
         </form>
+      )}
+
+      {canCreate && kind === "model" && !brands.some((b) => b.isActive) && (
+        <p className="text-sm text-muted-foreground">ยังไม่มียี่ห้อ กรุณาเพิ่มยี่ห้อก่อน</p>
       )}
 
       {items.length === 0 ? (
@@ -119,7 +123,7 @@ function CatalogRow({
         <form action={renameAction} className="flex flex-1 flex-wrap items-center gap-2">
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="id" value={item.id} />
-          <Input name="name" defaultValue={item.name} required className="max-w-xs" />
+          <Input name="name" defaultValue={item.name} required aria-label="ชื่อใหม่" className="max-w-xs" />
           <Button type="submit" size="sm" disabled={renamePending}>
             {renamePending ? "กำลังบันทึก..." : "บันทึก"}
           </Button>
