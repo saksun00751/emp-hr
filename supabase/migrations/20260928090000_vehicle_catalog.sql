@@ -81,8 +81,11 @@ alter table public.vehicles
   add constraint vehicles_brand_model_fk
   foreign key (brand_id, model_id) references public.vehicle_models (brand_id, id);
 
+alter table public.vehicles add constraint vehicles_model_requires_brand check (model_id is null or brand_id is not null);
+
 create index vehicles_type_id_idx on public.vehicles (type_id);
 create index vehicles_brand_id_idx on public.vehicles (brand_id);
+create index vehicles_model_id_idx on public.vehicles (model_id);
 
 -- Keep the legacy text columns in sync with the catalogs.
 create or replace function public.sync_vehicle_names()
@@ -171,5 +174,9 @@ begin
   end loop;
 end;
 $$;
+
+-- One-off: normalise legacy text to the catalog names (triggers did not exist during the backfill).
+update public.vehicles v set brand = b.name from public.vehicle_brands b where v.brand_id = b.id and v.brand is distinct from b.name;
+update public.vehicles v set model = m.name from public.vehicle_models m where v.model_id = m.id and v.model is distinct from m.name;
 
 notify pgrst, 'reload schema';
