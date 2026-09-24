@@ -38,6 +38,12 @@ export interface LedgerRow {
   label: string;
   hasFile: boolean;
   recordedBy: string | null;
+  /** Receipts: 0 or 1. Issues: photo 1 plus extra photos. */
+  fileCount: number;
+  /** Issues recorded through the Employee App; null otherwise. */
+  meterBefore: number | null;
+  meterAfter: number | null;
+  recordedVia: "admin" | "app";
 }
 
 const DEPOT_COLUMNS =
@@ -170,6 +176,10 @@ interface LedgerDbRow {
   label: string | null;
   has_file: boolean;
   recorded_by: string | null;
+  file_count: number;
+  meter_before: number | null;
+  meter_after: number | null;
+  recorded_via: "admin" | "app";
 }
 
 /**
@@ -199,5 +209,9 @@ export async function listLedger(
     label: row.label ?? "",
     hasFile: row.has_file,
     recordedBy: row.recorded_by,
+    fileCount: Number(row.file_count),
+    meterBefore: row.meter_before === null ? null : Number(row.meter_before),
+    meterAfter: row.meter_after === null ? null : Number(row.meter_after),
+    recordedVia: row.recorded_via,
   }));
 }
