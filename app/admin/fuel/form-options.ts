@@ -5,6 +5,7 @@ import { listIssueFormOptions, type EmployeeOption, type VehicleOption } from "@
 export interface DepotOption {
   id: string;
   name: string;
+  fuelTypeId: string;
   fuelTypeName: string;
   balanceLitres: number;
   capacityLitres: number;
@@ -26,6 +27,7 @@ export async function loadFuelFormOptions(supabase: SupabaseClient): Promise<Fue
     depots: depots.map((d) => ({
       id: d.id,
       name: d.name,
+      fuelTypeId: d.fuelTypeId,
       fuelTypeName: d.fuelTypeName,
       balanceLitres: d.balanceLitres,
       capacityLitres: d.capacityLitres,

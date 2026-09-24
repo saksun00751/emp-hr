@@ -8,8 +8,8 @@ const ALLOWED = new Map([
   ["application/pdf", "pdf"],
 ]);
 
-/** Uploads a receipt document or issue photo; returns the storage path. */
-export async function uploadFuelAttachment(kind: "receipts" | "issues", file: File): Promise<string> {
+/** Uploads a receipt document, issue photo or transfer photo; returns the storage path. */
+export async function uploadFuelAttachment(kind: "receipts" | "issues" | "transfers", file: File): Promise<string> {
   const extension = ALLOWED.get(file.type);
   if (!extension) throw new Error("รองรับเฉพาะไฟล์ JPG, PNG, WEBP หรือ PDF");
   if (file.size <= 0 || file.size > 10 * 1024 * 1024) throw new Error("ไฟล์ต้องมีขนาดไม่เกิน 10 MB");

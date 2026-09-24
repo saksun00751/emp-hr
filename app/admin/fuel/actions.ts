@@ -6,6 +6,7 @@ import { requireFuel } from "@/lib/fuel/access";
 import { uploadFuelAttachment } from "@/lib/fuel/attachments";
 import { deleteDepot, saveDepot, setDepotActive } from "@/lib/fuel/depots";
 import { deleteFuelType, saveFuelType } from "@/lib/fuel/fuel-types";
+import { deleteTransfer, getTransfer, saveTransfer, type FuelTransfer } from "@/lib/fuel/transfers";
 import { deleteIssue, getIssue, getLastOdometer, saveIssue, type FuelIssue } from "@/lib/fuel/issues";
 import { deleteReceipt, findReceiptsByDocumentNo, getReceipt, saveReceipt, type FuelReceipt } from "@/lib/fuel/receipts";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
@@ -99,11 +100,38 @@ export async function saveIssueAction(_prev: FuelActionState, formData: FormData
   }
 }
 
+export async function saveTransferAction(_prev: FuelActionState, formData: FormData): Promise<FuelActionState> {
+  const supabase = await createServerActionSupabaseClient();
+  const id = str(formData, "id");
+  try {
+    // Gate before any upload: this action is a public endpoint.
+    await requireFuel(supabase, "fuel_stock", id ? "update" : "create");
+    const upload = file(formData, "photo");
+    const photoPath = upload
+      ? await uploadFuelAttachment("transfers", upload)
+      : await keptPath(str(formData, "existingPhotoPath"), id ? (await getTransfer(supabase, id))?.photoPath : null);
+    await saveTransfer(supabase, {
+      id,
+      fromDepotId: str(formData, "fromDepotId") ?? "",
+      toDepotId: str(formData, "toDepotId") ?? "",
+      transferredAt: bangkokLocalToIso(str(formData, "transferredAt") ?? ""),
+      litres: num(formData, "litres"),
+      photoPath,
+      note: str(formData, "note"),
+    });
+    return done(id ? "แก้ไขรายการย้ายน้ำมันแล้ว" : "บันทึกการย้ายน้ำมันแล้ว");
+  } catch (err) {
+    return fail(err, "ไม่สามารถบันทึกการย้ายน้ำมันได้");
+  }
+}
+
 export async function deleteRecordAction(_prev: FuelActionState, formData: FormData): Promise<FuelActionState> {
   const supabase = await createServerActionSupabaseClient();
   const id = str(formData, "id") ?? "";
   try {
-    if (str(formData, "kind") === "receipt") await deleteReceipt(supabase, id);
+    const kind = str(formData, "kind");
+    if (kind === "receipt") await deleteReceipt(supabase, id);
+    else if (kind === "transfer") await deleteTransfer(supabase, id);
     else await deleteIssue(supabase, id);
     return done("ลบรายการแล้ว");
   } catch (err) {
@@ -112,14 +140,18 @@ export async function deleteRecordAction(_prev: FuelActionState, formData: FormD
 }
 
 export async function loadRecordAction(
-  kind: "receipt" | "issue",
+  kind: "receipt" | "issue" | "transfer",
   id: string
-): Promise<{ receipt?: FuelReceipt; issue?: FuelIssue; error?: string }> {
+): Promise<{ receipt?: FuelReceipt; issue?: FuelIssue; transfer?: FuelTransfer; error?: string }> {
   const supabase = await createServerActionSupabaseClient();
   try {
     if (kind === "receipt") {
       const receipt = await getReceipt(supabase, id);
       return receipt ? { receipt } : { error: "ไม่พบรายการนี้" };
+    }
+    if (kind === "transfer") {
+      const transfer = await getTransfer(supabase, id);
+      return transfer ? { transfer } : { error: "ไม่พบรายการนี้" };
     }
     const issue = await getIssue(supabase, id);
     return issue ? { issue } : { error: "ไม่พบรายการนี้" };
