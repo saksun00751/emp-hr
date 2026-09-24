@@ -37,11 +37,11 @@ export const RESOURCE_DETAILS: Record<
   },
   fuel_stock: {
     label: "คลังน้ำมัน",
-    description: "จุดสต็อก รับเข้า โอน และปรับยอดน้ำมัน",
+    description: "คลัง ชนิดน้ำมัน และการรับน้ำมันเข้าคลัง",
   },
   fuel_records: {
-    label: "รายการเติมน้ำมัน",
-    description: "ประวัติการเติม หลักฐาน และคำขอแก้ไข",
+    label: "จ่ายน้ำมันเข้ารถ",
+    description: "บันทึกการจ่ายน้ำมันเข้ารถและประวัติรายคัน",
   },
   leave: {
     label: "การลางาน",
