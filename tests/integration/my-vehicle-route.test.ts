@@ -120,13 +120,14 @@ describe("GET /vehicle/mine", () => {
       vehicle_id: vehicleId,
       employee_id: personId,
       litres: 40,
-      odometer: 48210,
+      odometer: 48210.5,
       issued_at: new Date().toISOString(),
     });
     expect(error).toBeNull();
 
     const response = await mineRoute(authed(await signEmployeeAppAccessToken(personId)));
     const { data } = await response.json();
+    // a decimal reading (numeric(12,1)) is floored to whole km so the app's Long field can decode it
     expect(data.lastOdometer).toBe(48210);
     expect(typeof data.lastOdometerAt).toBe("string");
   });

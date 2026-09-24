@@ -123,7 +123,8 @@ export async function getMyVehicle(personId: string, now: Date = new Date()): Pr
     assignedTo: person.data ? `${person.data.first_name} ${person.data.last_name}`.trim() : null,
     taxExpiryDate: vehicle.tax_expiry_date,
     insuranceExpiryDate: vehicle.insurance_expiry_date,
-    lastOdometer: odometer?.odometer ?? null,
+    // odometer is numeric(12,1): whole km only, so the app's integer field never sees a decimal.
+    lastOdometer: odometer ? Math.floor(odometer.odometer) : null,
     lastOdometerAt: odometer?.at ?? null,
     repairs: {
       ...summarizeYearRepairs((yearRows.data ?? []) as YearRow[], year),
