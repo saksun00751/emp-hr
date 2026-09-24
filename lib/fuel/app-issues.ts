@@ -121,28 +121,31 @@ async function latestOdometer(vehicleId: string): Promise<{ odometer: number; at
 }
 
 export async function listAppVehicles(personId: string): Promise<AppVehicle[]> {
-  const { data, error } = await serviceRole()
-    .from("vehicles")
-    .select("id, license_plate, brand, model, assigned_employee_id")
-    .eq("is_active", true);
-  if (error) throw new Error(error.message);
+  const admin = serviceRole();
+  const [vehicles, odometers] = await Promise.all([
+    admin.from("vehicles").select("id, license_plate, brand, model, assigned_employee_id").eq("is_active", true),
+    admin.rpc("fuel_last_odometers"),
+  ]);
+  if (vehicles.error) throw new Error(vehicles.error.message);
+  if (odometers.error) throw new Error(odometers.error.message);
 
-  const vehicles = await Promise.all(
-    (data ?? []).map(async (v) => {
-      const last = await latestOdometer(v.id);
-      return {
-        id: v.id as string,
-        licensePlate: v.license_plate as string,
-        label: `${v.license_plate} · ${v.brand} ${v.model}`,
-        isMine: v.assigned_employee_id === personId,
-        lastOdometer: last?.odometer ?? null,
-        lastOdometerAt: last?.at ?? null,
-      };
-    })
+  const last = new Map<string, { odometer: number; at: string }>(
+    ((odometers.data ?? []) as Array<{ vehicle_id: string; odometer: number; issued_at: string }>).map((row) => [
+      row.vehicle_id,
+      { odometer: Number(row.odometer), at: new Date(row.issued_at).toISOString() },
+    ])
   );
-  return vehicles.sort(
-    (a, b) => Number(b.isMine) - Number(a.isMine) || a.licensePlate.localeCompare(b.licensePlate, "th")
-  );
+
+  return (vehicles.data ?? [])
+    .map((v) => ({
+      id: v.id as string,
+      licensePlate: v.license_plate as string,
+      label: `${v.license_plate} · ${v.brand} ${v.model}`,
+      isMine: v.assigned_employee_id === personId,
+      lastOdometer: last.get(v.id)?.odometer ?? null,
+      lastOdometerAt: last.get(v.id)?.at ?? null,
+    }))
+    .sort((a, b) => Number(b.isMine) - Number(a.isMine) || a.licensePlate.localeCompare(b.licensePlate, "th"));
 }
 
 // ---------------------------------------------------------------------------
