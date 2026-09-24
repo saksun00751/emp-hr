@@ -250,3 +250,38 @@ export async function listLedger(
     recordedVia: row.recorded_via,
   }));
 }
+
+export interface LinkableVehicle {
+  id: string;
+  label: string;
+}
+
+/**
+ * Vehicles a depot may be linked to (ADR-0012): active vehicles not linked to
+ * another depot, plus the one the given depot is linked to now. Read with the
+ * service role after the `fuel_stock:read` gate (a depot editor is not
+ * guaranteed `vehicles:read`).
+ */
+export async function listLinkableVehicles(
+  supabase: SupabaseClient,
+  currentDepotId?: string | null
+): Promise<LinkableVehicle[]> {
+  await requireFuel(supabase, "fuel_stock", "read");
+  const admin = serviceRole();
+  const [vehicles, linked] = await Promise.all([
+    admin.from("vehicles").select("id, license_plate, brand, model, is_active").order("license_plate"),
+    admin.from("fuel_depots").select("id, vehicle_id").not("vehicle_id", "is", null),
+  ]);
+  if (vehicles.error) throw new Error(vehicles.error.message);
+  if (linked.error) throw new Error(linked.error.message);
+
+  const takenByOthers = new Set(
+    (linked.data ?? []).filter((d) => d.id !== currentDepotId).map((d) => d.vehicle_id as string)
+  );
+  const current = new Set(
+    (linked.data ?? []).filter((d) => d.id === currentDepotId).map((d) => d.vehicle_id as string)
+  );
+  return (vehicles.data ?? [])
+    .filter((v) => !takenByOthers.has(v.id) && (v.is_active || current.has(v.id)))
+    .map((v) => ({ id: v.id, label: `${v.license_plate} · ${v.brand} ${v.model}` }));
+}

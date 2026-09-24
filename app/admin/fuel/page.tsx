@@ -53,7 +53,10 @@ export default async function FuelOverviewPage() {
                     <CardHeader className="flex flex-row items-start justify-between gap-2">
                       <div>
                         <CardTitle>{d.name}</CardTitle>
-                        <p className="text-sm text-muted-foreground">{d.fuelTypeName}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {d.fuelTypeName}
+                          {d.vehicleLabel && ` · รถ ${d.vehicleLabel}`}
+                        </p>
                       </div>
                       {d.isLow && <Badge variant="destructive">ใกล้หมด</Badge>}
                     </CardHeader>

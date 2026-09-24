@@ -161,6 +161,7 @@ export async function saveDepotAction(_prev: FuelActionState, formData: FormData
       lowStockLitres: num(formData, "lowStockLitres"),
       openingBalanceLitres: num(formData, "openingBalanceLitres"),
       isActive: formData.get("isActive") !== "false",
+      vehicleId: str(formData, "vehicleId"),
     });
     return done(id ? "แก้ไขคลังแล้ว" : "สร้างคลังแล้ว");
   } catch (err) {
