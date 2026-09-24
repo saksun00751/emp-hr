@@ -119,7 +119,7 @@ export async function listAppDepots(
   });
 }
 
-async function latestOdometer(vehicleId: string): Promise<{ odometer: number; at: string } | null> {
+export async function latestOdometer(vehicleId: string): Promise<{ odometer: number; at: string } | null> {
   const { data, error } = await serviceRole()
     .from("fuel_issues")
     .select("odometer, issued_at")
