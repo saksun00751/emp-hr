@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signInWithUsername, usernameToSyntheticEmail } from "@/lib/auth";
-import type { Action } from "@/lib/permissions";
+import type { Action, Resource } from "@/lib/permissions";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -38,7 +38,7 @@ export async function ownerSession() {
   return { id, supabase: await signIn(username) };
 }
 
-export async function adminSession(grants: Array<[resource: "fuel_stock" | "fuel_records", action: Action]>) {
+export async function adminSession(grants: Array<[resource: Resource, action: Action]>) {
   const { id, username } = await seedProfile("admin");
   if (grants.length) {
     const { error } = await createServiceRoleSupabaseClient()
