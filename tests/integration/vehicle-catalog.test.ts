@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   createCatalogItem,
@@ -79,7 +80,7 @@ describe("catalog CRUD", () => {
     expect(after.data).toEqual({ brand: newBrand, model: newModel });
   });
 
-  it("refuses a vehicle whose model belongs to a different brand", async () => {
+  it("DB constraint: refuses a vehicle whose model belongs to a different brand", async () => {
     const { supabase } = await ownerSession();
     const admin = createServiceRoleSupabaseClient();
     const brandA = await createCatalogItem(supabase, "brand", { name: unique("A") });
@@ -89,6 +90,33 @@ describe("catalog CRUD", () => {
       .from("vehicles")
       .insert({ license_plate: unique("ทท"), brand_id: brandA.id, model_id: modelOfB.id });
     expect(error?.code).toBe("23503");
+  });
+});
+
+describe("catalog service errors", () => {
+  it("rejects a model with an unknown or malformed brand id", async () => {
+    const { supabase } = await ownerSession();
+    await expect(
+      createCatalogItem(supabase, "model", { name: unique("รุ่น"), brandId: randomUUID() })
+    ).rejects.toThrow("ไม่พบยี่ห้อที่เลือก");
+    await expect(createCatalogItem(supabase, "model", { name: unique("รุ่น"), brandId: "abc" })).rejects.toThrow(
+      "รหัสที่ระบุไม่ถูกต้อง"
+    );
+  });
+
+  it("rejects renaming to a name another entry already has", async () => {
+    const { supabase } = await ownerSession();
+    const a = await createCatalogItem(supabase, "brand", { name: unique("ก") });
+    const b = await createCatalogItem(supabase, "brand", { name: unique("ข") });
+    await expect(renameCatalogItem(supabase, "brand", b.id, a.name.toUpperCase())).rejects.toThrow(
+      "มียี่ห้อรถชื่อนี้อยู่แล้ว"
+    );
+  });
+
+  it("rejects rename / activate for an unknown id", async () => {
+    const { supabase } = await ownerSession();
+    await expect(renameCatalogItem(supabase, "type", randomUUID(), unique("x"))).rejects.toThrow("ไม่พบประเภทรถนี้");
+    await expect(setCatalogItemActive(supabase, "model", randomUUID(), false)).rejects.toThrow("ไม่พบรุ่นรถนี้");
   });
 });
 
@@ -106,6 +134,7 @@ describe("catalog permissions", () => {
     expect((await listAllCatalogs(supabase)).brands.some((b) => b.id === brand.id)).toBe(true);
     await expect(createCatalogItem(supabase, "brand", { name: unique("ยี่ห้อ") })).rejects.toThrow(PermissionDeniedError);
     await expect(renameCatalogItem(supabase, "brand", brand.id, unique("ใหม่"))).rejects.toThrow(PermissionDeniedError);
+    await expect(setCatalogItemActive(supabase, "brand", brand.id, false)).rejects.toThrow(PermissionDeniedError);
   });
 
   it("lets an Admin with vehicles:create and vehicles:update write", async () => {
@@ -115,7 +144,10 @@ describe("catalog permissions", () => {
       ["vehicles", "update"],
     ]);
     const brand = await createCatalogItem(supabase, "brand", { name: unique("ยี่ห้อ") });
-    await renameCatalogItem(supabase, "brand", brand.id, unique("เปลี่ยน"));
+    const newName = unique("เปลี่ยน");
+    await renameCatalogItem(supabase, "brand", brand.id, newName);
     await setCatalogItemActive(supabase, "brand", brand.id, false);
+    const after = (await listAllCatalogs(supabase)).brands.find((b) => b.id === brand.id);
+    expect(after).toMatchObject({ name: newName, isActive: false });
   });
 });

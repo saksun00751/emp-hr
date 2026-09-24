@@ -77,7 +77,8 @@ function columns(kind: CatalogKind): string {
 
 function writeError(kind: CatalogKind, error: { code?: string; message: string }): Error {
   if (error.code === "23505") return new Error(`มี${CATALOG_LABELS[kind]}ชื่อนี้อยู่แล้ว`);
-  if (error.code === "23503") return new Error("ไม่พบยี่ห้อที่เลือก");
+  if (error.code === "23503" && kind === "model") return new Error("ไม่พบยี่ห้อที่เลือก");
+  if (error.code === "22P02") return new Error("รหัสที่ระบุไม่ถูกต้อง");
   return new Error(error.message);
 }
 
@@ -159,6 +160,6 @@ export async function setCatalogItemActive(
     .eq("id", id)
     .select("id")
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw writeError(kind, error);
   if (!data) throw new Error(`ไม่พบ${CATALOG_LABELS[kind]}นี้`);
 }

@@ -23,18 +23,36 @@ export async function seedCatalog(
   const modelName = names.modelName ?? "Hilux";
 
   async function findOrCreate(table: string, name: string, extra: Record<string, unknown> = {}) {
-    let query = admin.from(table).select("id").eq("name", name);
-    for (const [key, value] of Object.entries(extra)) query = query.eq(key, value as string);
-    const found = await query.maybeSingle();
-    if (found.error) throw found.error;
-    if (found.data) return found.data.id as string;
-    const created = await admin.from(table).insert({ name, ...extra }).select("id").single();
-    if (created.error || !created.data) throw created.error ?? new Error(`seed ${table} failed`);
-    return created.data.id as string;
+    const wanted = name.trim().toLowerCase();
+    async function lookup() {
+      let query = admin.from(table).select("id, name");
+      for (const [key, value] of Object.entries(extra)) query = query.eq(key, value as string);
+      const res = await query;
+      if (res.error) throw res.error;
+      return (res.data ?? []).find((r) => String(r.name).trim().toLowerCase() === wanted) ?? null;
+    }
+    const found = await lookup();
+    if (found) return { id: found.id as string, name: found.name as string };
+    const created = await admin.from(table).insert({ name, ...extra }).select("id, name").single();
+    if (created.error || !created.data) {
+      if (created.error?.code === "23505") {
+        const raced = await lookup();
+        if (raced) return { id: raced.id as string, name: raced.name as string };
+      }
+      throw created.error ?? new Error(`seed ${table} failed`);
+    }
+    return { id: created.data.id as string, name: created.data.name as string };
   }
 
-  const typeId = await findOrCreate("vehicle_types", typeName);
-  const brandId = await findOrCreate("vehicle_brands", brandName);
-  const modelId = await findOrCreate("vehicle_models", modelName, { brand_id: brandId });
-  return { typeId, typeName, brandId, brandName, modelId, modelName };
+  const type = await findOrCreate("vehicle_types", typeName);
+  const brand = await findOrCreate("vehicle_brands", brandName);
+  const model = await findOrCreate("vehicle_models", modelName, { brand_id: brand.id });
+  return {
+    typeId: type.id,
+    typeName: type.name,
+    brandId: brand.id,
+    brandName: brand.name,
+    modelId: model.id,
+    modelName: model.name,
+  };
 }
