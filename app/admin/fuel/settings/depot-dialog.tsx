@@ -43,7 +43,13 @@ export function DepotDialog({ depot, fuelTypes }: { depot?: FuelDepot; fuelTypes
         <DialogHeader>
           <DialogTitle>{depot ? `แก้ไขคลัง ${depot.name}` : "สร้างคลังใหม่"}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={submitKeepingInput(action)} className="flex flex-col gap-3">
+        <form
+          // Remount when the saved values change (revalidation after a save),
+          // so uncontrolled defaultValues never change under a mounted input.
+          key={depot ? [depot.id, depot.name, depot.fuelTypeId, depot.capacityLitres, depot.lowStockLitres, depot.openingBalanceLitres, depot.isActive].join("|") : "new"}
+          onSubmit={submitKeepingInput(action)}
+          className="flex flex-col gap-3"
+        >
           {depot && <input type="hidden" name="id" value={depot.id} />}
           <input type="hidden" name="isActive" value={String(depot?.isActive ?? true)} />
           <div className="flex flex-col gap-1">
