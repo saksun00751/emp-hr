@@ -11,6 +11,9 @@ const dateTimeFormat = new Intl.DateTimeFormat("th-TH", {
   hour12: false,
 });
 
+const meterFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+
+export const fmtMeter = (value: number) => meterFormat.format(value);
 export const fmtLitres = (value: number) => litresFormat.format(value);
 export const fmtBaht = (value: number) => litresFormat.format(value);
 export const fmtDateTime = (iso: string) => dateTimeFormat.format(new Date(iso));

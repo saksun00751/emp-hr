@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { LedgerRow } from "@/lib/fuel/depots";
-import { fmtDateTime, fmtLitres } from "./format";
+import { fmtDateTime, fmtLitres, fmtMeter } from "./format";
 import { RecordRowActions } from "./record-buttons";
 
 export function LedgerTable({
@@ -38,10 +38,30 @@ export function LedgerTable({
             {showDepot && <TableCell>{r.depotName}</TableCell>}
             <TableCell>
               {r.label || "-"}
-              {r.hasFile && (
-                <a className="ml-2 text-xs underline" href={`/admin/fuel/attachment/${r.kind}/${r.id}`} target="_blank">
-                  ไฟล์
-                </a>
+              {r.recordedVia === "app" && (
+                <Badge variant="secondary" className="ml-2">
+                  แอป
+                </Badge>
+              )}
+              {r.kind === "issue" && r.meterBefore !== null && r.meterAfter !== null && (
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  มิเตอร์ {fmtMeter(r.meterBefore)} → {fmtMeter(r.meterAfter)}
+                </div>
+              )}
+              {r.fileCount > 0 && (
+                <div className="mt-0.5 flex gap-2 text-xs">
+                  {r.kind === "receipt" ? (
+                    <a className="underline" href={`/admin/fuel/attachment/receipt/${r.id}`} target="_blank">
+                      ไฟล์
+                    </a>
+                  ) : (
+                    Array.from({ length: Math.min(r.fileCount, 3) }, (_, i) => (
+                      <a key={i} className="underline" href={`/admin/fuel/attachment/issue/${r.id}?n=${i + 1}`} target="_blank">
+                        รูป {i + 1}
+                      </a>
+                    ))
+                  )}
+                </div>
               )}
             </TableCell>
             <TableCell className={`text-right tabular-nums ${r.deltaLitres < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>

@@ -11,7 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { FuelIssue } from "@/lib/fuel/issues";
 import { lastOdometerAction, saveIssueAction, type FuelActionState } from "./actions";
 import { useFuelForm } from "./form-options-context";
-import { fmtLitres, nowLocalInput, toLocalInput } from "./format";
+import { fmtLitres, fmtMeter, nowLocalInput, toLocalInput } from "./format";
 
 async function saveIssueWithToast(prev: FuelActionState, formData: FormData): Promise<FuelActionState> {
   const result = await saveIssueAction(prev, formData);
@@ -137,6 +137,12 @@ export function IssueDialog({
             <div className="flex flex-col gap-1">
               <Label htmlFor="litres">จำนวน (ลิตร)</Label>
               <Input id="litres" name="litres" inputMode="decimal" required defaultValue={issue ? String(issue.litres) : ""} />
+              {issue && issue.meterBefore !== null && issue.meterAfter !== null && (
+                <p className="text-xs text-muted-foreground">
+                  มิเตอร์ {fmtMeter(issue.meterBefore)} → {fmtMeter(issue.meterAfter)} (แก้ไขไม่ได้) — หากเปลี่ยนจำนวนลิตร
+                  ระบบจะล้างค่ามิเตอร์นี้
+                </p>
+              )}
             </div>
           </div>
 
@@ -153,6 +159,18 @@ export function IssueDialog({
           <div className="flex flex-col gap-1">
             <Label htmlFor="photo">รูปหลักฐาน {issue?.photoPath ? "(มีรูปแล้ว — เลือกใหม่เพื่อแทนที่)" : "(ไม่บังคับ)"}</Label>
             <Input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" />
+            {issue && (issue.photoPath || issue.extraPhotoPaths.length > 0) && (
+              <p className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                รูปที่มี:
+                {[issue.photoPath, ...issue.extraPhotoPaths].map((path, i) =>
+                  path ? (
+                    <a key={i} className="underline" href={`/admin/fuel/attachment/issue/${issue.id}?n=${i + 1}`} target="_blank">
+                      รูป {i + 1}
+                    </a>
+                  ) : null
+                )}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1">
