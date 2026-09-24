@@ -5,7 +5,7 @@ export class AppFuelError extends Error {
   constructor(
     public readonly code: string,
     message: string,
-    public readonly status: 400 | 422 = 422
+    public readonly status: 400 | 403 | 422 = 422
   ) {
     super(message);
     this.name = "AppFuelError";
