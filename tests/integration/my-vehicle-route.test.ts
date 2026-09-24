@@ -4,6 +4,7 @@ import { signEmployeeAppAccessToken } from "@/lib/employee-app-auth";
 import { bangkokToday } from "@/lib/repairs";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 import { seedPerson, seedVehicle, unique } from "./fuel-helpers";
+import { seedCatalog } from "./vehicle-catalog-helpers";
 
 /** HTTP contract of GET /api/employee-app/vehicle/mine. Local Supabase only. */
 const URL_ = "http://localhost/api/employee-app/vehicle/mine";
@@ -61,13 +62,23 @@ describe("GET /vehicle/mine", () => {
     const personId = await seedPerson();
     const vehicleId = await seedVehicle();
     await assign(vehicleId, personId);
+    const catalog = await seedCatalog({ typeName: unique("ชนิด"), brandName: unique("ยี่ห้อ"), modelName: unique("รุ่น") });
+    const { data: row, error } = await admin()
+      .from("vehicles")
+      .update({ type_id: catalog.typeId, brand_id: catalog.brandId, model_id: catalog.modelId })
+      .eq("id", vehicleId)
+      .select("license_plate")
+      .single();
+    if (error || !row) throw error ?? new Error("link catalog failed");
 
     const response = await mineRoute(authed(await signEmployeeAppAccessToken(personId)));
     const { data } = await response.json();
     expect(data).toMatchObject({
       id: vehicleId,
-      brand: "Isuzu",
-      model: "D-Max",
+      licensePlate: row.license_plate,
+      type: catalog.typeName,
+      brand: catalog.brandName,
+      model: catalog.modelName,
       lastOdometer: null,
       lastOdometerAt: null,
       repairs: { yearCount: 0, yearCost: 0, recent: [] },

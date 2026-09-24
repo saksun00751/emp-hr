@@ -105,6 +105,7 @@ export async function getMyVehicle(personId: string, now: Date = new Date()): Pr
       .eq("vehicle_id", vehicle.id)
       .order("repair_date", { ascending: false })
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(RECENT_REPAIRS),
   ]);
   if (person.error) throw new Error(person.error.message);
