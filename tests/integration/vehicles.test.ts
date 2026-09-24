@@ -14,6 +14,7 @@ import { PermissionDeniedError, setPermissionGrant } from "@/lib/permissions";
 import { signInWithUsername, usernameToSyntheticEmail } from "@/lib/auth";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { seedCatalog } from "./vehicle-catalog-helpers";
 
 /**
  * Company Vehicles spec (.scratch/company-vehicles/spec.md): integration
@@ -27,7 +28,7 @@ function uniqueUsername(prefix: string) {
 }
 
 function uniquePlate(prefix: string) {
-  return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
 async function seedOwner(username: string, password: string) {
@@ -83,14 +84,20 @@ async function seedPerson(firstName: string, lastName: string) {
   return data.id as string;
 }
 
-function minimalInput(overrides: Partial<CreateVehicleInput> = {}): CreateVehicleInput {
+async function minimalInput(
+  overrides: { brand?: string; model?: string; licensePlate?: string } = {}
+): Promise<CreateVehicleInput> {
+  const catalog = await seedCatalog({
+    brandName: overrides.brand ?? "Toyota",
+    modelName: overrides.model ?? "Hilux",
+  });
   return {
-    brand: overrides.brand ?? "Toyota",
-    model: overrides.model ?? "Hilux",
+    brandId: catalog.brandId,
+    modelId: catalog.modelId,
+    typeId: catalog.typeId,
     licensePlate: overrides.licensePlate ?? uniquePlate("กก"),
-    vehicleType: overrides.vehicleType ?? "pickup",
-    taxExpiryDate: overrides.taxExpiryDate ?? "2027-01-01",
-    insuranceExpiryDate: overrides.insuranceExpiryDate ?? "2027-01-01",
+    taxExpiryDate: "2027-01-01",
+    insuranceExpiryDate: "2027-01-01",
   };
 }
 
@@ -104,7 +111,7 @@ async function ownerClient() {
 describe("createVehicle", () => {
   it("lets an Owner create a Vehicle", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput({ brand: "Isuzu", model: "D-Max" }));
+    const vehicle = await createVehicle(owner, await minimalInput({ brand: "Isuzu", model: "D-Max" }));
     expect(vehicle.brand).toBe("Isuzu");
     expect(vehicle.model).toBe("D-Max");
     expect(vehicle.isActive).toBe(true);
@@ -120,7 +127,7 @@ describe("createVehicle", () => {
     await setPermissionGrant(owner, adminId, "vehicles", "read", true);
 
     const admin = await signInAs(adminUsername, adminPassword);
-    const vehicle = await createVehicle(admin, minimalInput());
+    const vehicle = await createVehicle(admin, await minimalInput());
     expect(vehicle.brand).toBe("Toyota");
   });
 
@@ -130,7 +137,7 @@ describe("createVehicle", () => {
     await seedAdmin(adminUsername, adminPassword);
     const admin = await signInAs(adminUsername, adminPassword);
 
-    await expect(createVehicle(admin, minimalInput())).rejects.toThrow(PermissionDeniedError);
+    await expect(createVehicle(admin, await minimalInput())).rejects.toThrow(PermissionDeniedError);
 
     const { data } = await admin.from("vehicles").insert({
       brand: "Should",
@@ -144,20 +151,20 @@ describe("createVehicle", () => {
   it("rejects a license plate already used by another active Vehicle", async () => {
     const owner = await ownerClient();
     const plate = uniquePlate("ขข");
-    await createVehicle(owner, minimalInput({ licensePlate: plate }));
+    await createVehicle(owner, await minimalInput({ licensePlate: plate }));
 
     await expect(
-      createVehicle(owner, minimalInput({ licensePlate: plate }))
+      createVehicle(owner, await minimalInput({ licensePlate: plate }))
     ).rejects.toThrow("ทะเบียนรถนี้ถูกใช้งานอยู่แล้ว");
   });
 
   it("allows reusing a license plate freed by retiring the Vehicle that held it", async () => {
     const owner = await ownerClient();
     const plate = uniquePlate("คค");
-    const first = await createVehicle(owner, minimalInput({ licensePlate: plate }));
+    const first = await createVehicle(owner, await minimalInput({ licensePlate: plate }));
     await retireVehicle(owner, first.id);
 
-    const second = await createVehicle(owner, minimalInput({ licensePlate: plate }));
+    const second = await createVehicle(owner, await minimalInput({ licensePlate: plate }));
     expect(second.licensePlate.toLowerCase()).toBe(plate.toLowerCase());
   });
 });
@@ -165,8 +172,8 @@ describe("createVehicle", () => {
 describe("listVehicles / getVehicle", () => {
   it("lets an Owner list and read a single Vehicle, excluding retired ones from the list", async () => {
     const owner = await ownerClient();
-    const active = await createVehicle(owner, minimalInput({ brand: "Active" }));
-    const retired = await createVehicle(owner, minimalInput({ brand: "Retired" }));
+    const active = await createVehicle(owner, await minimalInput({ brand: "Active" }));
+    const retired = await createVehicle(owner, await minimalInput({ brand: "Retired" }));
     await retireVehicle(owner, retired.id);
 
     const vehicles = await listVehicles(owner);
@@ -179,7 +186,7 @@ describe("listVehicles / getVehicle", () => {
 
   it("denies an Admin without vehicles:read, both in service and via RLS", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
 
     const adminUsername = uniqueUsername("noread");
     const adminPassword = "NoRead-Password-1";
@@ -197,14 +204,14 @@ describe("listVehicles / getVehicle", () => {
 describe("updateVehicle", () => {
   it("lets an Owner update a Vehicle's details", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput({ brand: "Before" }));
-    const updated = await updateVehicle(owner, vehicle.id, minimalInput({ brand: "After", licensePlate: vehicle.licensePlate }));
+    const vehicle = await createVehicle(owner, await minimalInput({ brand: "Before" }));
+    const updated = await updateVehicle(owner, vehicle.id, await minimalInput({ brand: "After", licensePlate: vehicle.licensePlate }));
     expect(updated.brand).toBe("After");
   });
 
   it("denies an Admin without vehicles:update, both in service and via RLS", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput({ brand: "Protected" }));
+    const vehicle = await createVehicle(owner, await minimalInput({ brand: "Protected" }));
 
     const adminUsername = uniqueUsername("noupdate");
     const adminPassword = "NoUpdate-Password-1";
@@ -212,7 +219,7 @@ describe("updateVehicle", () => {
     const admin = await signInAs(adminUsername, adminPassword);
 
     await expect(
-      updateVehicle(admin, vehicle.id, minimalInput({ brand: "Attacker", licensePlate: vehicle.licensePlate }))
+      updateVehicle(admin, vehicle.id, await minimalInput({ brand: "Attacker", licensePlate: vehicle.licensePlate }))
     ).rejects.toThrow(PermissionDeniedError);
 
     const { data } = await admin.from("vehicles").update({ brand: "Attacker" }).eq("id", vehicle.id).select();
@@ -223,7 +230,7 @@ describe("updateVehicle", () => {
 describe("retireVehicle", () => {
   it("denies an Admin without vehicles:delete", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
 
     const adminUsername = uniqueUsername("nodelete");
     const adminPassword = "NoDelete-Password-1";
@@ -235,7 +242,7 @@ describe("retireVehicle", () => {
 
   it("blocks retiring a Vehicle that is still assigned to an Employee", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
     const personId = await seedPerson("Assigned", "Driver");
     await assignVehicle(owner, vehicle.id, personId);
 
@@ -246,7 +253,7 @@ describe("retireVehicle", () => {
 
   it("allows retiring once unassigned", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
     const personId = await seedPerson("WasAssigned", "Driver");
     await assignVehicle(owner, vehicle.id, personId);
     await unassignVehicle(owner, vehicle.id);
@@ -260,7 +267,7 @@ describe("retireVehicle", () => {
 describe("assignVehicle / unassignVehicle", () => {
   it("assigns a Vehicle to an Employee", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
     const personId = await seedPerson("New", "Driver");
 
     const assigned = await assignVehicle(owner, vehicle.id, personId);
@@ -269,7 +276,7 @@ describe("assignVehicle / unassignVehicle", () => {
 
   it("reassigns a Vehicle directly from one Employee to another in a single call", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
     const firstPerson = await seedPerson("First", "Driver");
     const secondPerson = await seedPerson("Second", "Driver");
 
@@ -280,7 +287,7 @@ describe("assignVehicle / unassignVehicle", () => {
 
   it("unassigns a Vehicle, leaving it available", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
     const personId = await seedPerson("ToUnassign", "Driver");
     await assignVehicle(owner, vehicle.id, personId);
 
@@ -290,8 +297,8 @@ describe("assignVehicle / unassignVehicle", () => {
 
   it("rejects assigning an Employee who already has a different Vehicle, without touching either assignment", async () => {
     const owner = await ownerClient();
-    const vehicleA = await createVehicle(owner, minimalInput({ brand: "VehicleA" }));
-    const vehicleB = await createVehicle(owner, minimalInput({ brand: "VehicleB" }));
+    const vehicleA = await createVehicle(owner, await minimalInput({ brand: "VehicleA" }));
+    const vehicleB = await createVehicle(owner, await minimalInput({ brand: "VehicleB" }));
     const personId = await seedPerson("DoubleBooked", "Driver");
 
     await assignVehicle(owner, vehicleA.id, personId);
@@ -308,7 +315,7 @@ describe("assignVehicle / unassignVehicle", () => {
 
   it("getAssignedVehicleForEmployee returns the Vehicle currently assigned, or null if none", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput({ brand: "LookupBrand" }));
+    const vehicle = await createVehicle(owner, await minimalInput({ brand: "LookupBrand" }));
     const personId = await seedPerson("Lookup", "Target");
 
     expect(await getAssignedVehicleForEmployee(owner, personId)).toBeNull();
@@ -323,7 +330,7 @@ describe("assignVehicle / unassignVehicle", () => {
 
   it("getAssignedVehicleForEmployee returns null (not a permission error) for a caller without vehicles:read", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
     const personId = await seedPerson("Hidden", "FromCaller");
     await assignVehicle(owner, vehicle.id, personId);
 
@@ -337,7 +344,7 @@ describe("assignVehicle / unassignVehicle", () => {
 
   it("rejects assigning a Vehicle to a non-existent Employee id with a friendly error", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
 
     await expect(
       assignVehicle(owner, vehicle.id, "00000000-0000-0000-0000-000000000000")
@@ -346,7 +353,7 @@ describe("assignVehicle / unassignVehicle", () => {
 
   it("denies an Admin without vehicles:update from assigning a Vehicle", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, minimalInput());
+    const vehicle = await createVehicle(owner, await minimalInput());
     const personId = await seedPerson("Guarded", "Driver");
 
     const adminUsername = uniqueUsername("noassign");
@@ -355,5 +362,32 @@ describe("assignVehicle / unassignVehicle", () => {
     const admin = await signInAs(adminUsername, adminPassword);
 
     await expect(assignVehicle(admin, vehicle.id, personId)).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("vehicle catalog references", () => {
+  it("returns the type name and keeps brand/model text in sync", async () => {
+    const owner = await ownerClient();
+    const vehicle = await createVehicle(owner, await minimalInput({ brand: "Mitsubishi", model: "Triton" }));
+    expect(vehicle.brand).toBe("Mitsubishi");
+    expect(vehicle.model).toBe("Triton");
+    expect(vehicle.typeName).toBe("กระบะ");
+  });
+
+  it("rejects a model that does not belong to the chosen brand", async () => {
+    const owner = await ownerClient();
+    const input = await minimalInput();
+    const other = await seedCatalog({ brandName: "Nissan", modelName: "Navara" });
+    await expect(createVehicle(owner, { ...input, modelId: other.modelId })).rejects.toThrow(
+      "รุ่นรถไม่ตรงกับยี่ห้อที่เลือก"
+    );
+  });
+
+  it("requires type, brand and model", async () => {
+    const owner = await ownerClient();
+    const input = await minimalInput();
+    await expect(createVehicle(owner, { ...input, typeId: "" })).rejects.toThrow("กรุณาเลือกประเภทรถ");
+    await expect(createVehicle(owner, { ...input, brandId: "" })).rejects.toThrow("กรุณาเลือกยี่ห้อรถ");
+    await expect(createVehicle(owner, { ...input, modelId: "" })).rejects.toThrow("กรุณาเลือกรุ่นรถ");
   });
 });

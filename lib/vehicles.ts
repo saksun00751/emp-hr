@@ -21,22 +21,17 @@ function requireCan(supabase: SupabaseClient, action: Action) {
   return requirePermission(supabase, "vehicles", action);
 }
 
-export const VEHICLE_TYPES = ["sedan", "pickup", "van", "motorcycle"] as const;
-export type VehicleType = (typeof VEHICLE_TYPES)[number];
-
-export const VEHICLE_TYPE_LABELS: Record<VehicleType, string> = {
-  sedan: "รถเก๋ง",
-  pickup: "กระบะ",
-  van: "ตู้",
-  motorcycle: "มอเตอร์ไซค์",
-};
-
 export interface Vehicle {
   id: string;
+  /** Legacy text, kept in sync with the catalog by DB triggers. */
   brand: string;
   model: string;
   licensePlate: string;
-  vehicleType: VehicleType;
+  brandId: string | null;
+  modelId: string | null;
+  typeId: string | null;
+  /** Null for a vehicle that predates the type catalog and has no type set. */
+  typeName: string | null;
   taxExpiryDate: string | null;
   insuranceExpiryDate: string | null;
   isActive: boolean;
@@ -44,27 +39,34 @@ export interface Vehicle {
 }
 
 const VEHICLE_COLUMNS =
-  "id, brand, model, license_plate, vehicle_type, tax_expiry_date, insurance_expiry_date, is_active, assigned_employee_id";
+  "id, brand, model, license_plate, brand_id, model_id, type_id, tax_expiry_date, insurance_expiry_date, is_active, assigned_employee_id, vehicle_types ( name )";
 
 interface VehicleRow {
   id: string;
   brand: string;
   model: string;
   license_plate: string;
-  vehicle_type: VehicleType;
+  brand_id: string | null;
+  model_id: string | null;
+  type_id: string | null;
   tax_expiry_date: string | null;
   insurance_expiry_date: string | null;
   is_active: boolean;
   assigned_employee_id: string | null;
+  vehicle_types: { name: string } | { name: string }[] | null;
 }
 
 function toVehicle(row: VehicleRow): Vehicle {
+  const type = Array.isArray(row.vehicle_types) ? row.vehicle_types[0] : row.vehicle_types;
   return {
     id: row.id,
     brand: row.brand,
     model: row.model,
     licensePlate: row.license_plate,
-    vehicleType: row.vehicle_type,
+    brandId: row.brand_id,
+    modelId: row.model_id,
+    typeId: row.type_id,
+    typeName: type?.name ?? null,
     taxExpiryDate: row.tax_expiry_date,
     insuranceExpiryDate: row.insurance_expiry_date,
     isActive: row.is_active,
@@ -73,10 +75,10 @@ function toVehicle(row: VehicleRow): Vehicle {
 }
 
 export interface CreateVehicleInput {
-  brand: string;
-  model: string;
+  brandId: string;
+  modelId: string;
+  typeId: string;
   licensePlate: string;
-  vehicleType: VehicleType;
   taxExpiryDate?: string | null;
   insuranceExpiryDate?: string | null;
 }
@@ -84,18 +86,27 @@ export interface CreateVehicleInput {
 export type UpdateVehicleInput = CreateVehicleInput;
 
 function requireVehicleFields(input: CreateVehicleInput) {
-  const brand = input.brand.trim();
-  const model = input.model.trim();
   const licensePlate = input.licensePlate.trim();
 
-  if (!brand) throw new Error("กรุณากรอกยี่ห้อรถ");
-  if (!model) throw new Error("กรุณากรอกรุ่นรถ");
+  if (!input.brandId) throw new Error("กรุณาเลือกยี่ห้อรถ");
+  if (!input.modelId) throw new Error("กรุณาเลือกรุ่นรถ");
+  if (!input.typeId) throw new Error("กรุณาเลือกประเภทรถ");
   if (!licensePlate) throw new Error("กรุณากรอกทะเบียนรถ");
-  if (!VEHICLE_TYPES.includes(input.vehicleType)) {
-    throw new Error("กรุณาเลือกประเภทรถ");
-  }
 
-  return { brand, model, licensePlate };
+  return { licensePlate };
+}
+
+/** Maps a failed insert/update to a Thai message; `fallback` is used for unknown errors. */
+function vehicleWriteError(error: { code?: string; message: string } | null, fallback: string): Error {
+  if (error?.code === "23505") return new Error("ทะเบียนรถนี้ถูกใช้งานอยู่แล้ว");
+  if (error?.code === "23503") {
+    return new Error(
+      error.message.includes("vehicles_brand_model_fk")
+        ? "รุ่นรถไม่ตรงกับยี่ห้อที่เลือก"
+        : "ไม่พบประเภท ยี่ห้อ หรือรุ่นที่เลือก"
+    );
+  }
+  return new Error(error?.message ?? fallback);
 }
 
 /** Lists every active Vehicle. Requires `vehicles:read`. */
@@ -112,7 +123,7 @@ export async function listVehicles(supabase: SupabaseClient): Promise<Vehicle[]>
     throw new Error(error.message);
   }
 
-  return ((data ?? []) as VehicleRow[]).map(toVehicle);
+  return ((data ?? []) as unknown as VehicleRow[]).map(toVehicle);
 }
 
 /** Reads a single Vehicle by id. Requires `vehicles:read`. */
@@ -132,7 +143,7 @@ export async function getVehicle(
     throw new Error(error.message);
   }
 
-  return data ? toVehicle(data as VehicleRow) : null;
+  return data ? toVehicle(data as unknown as VehicleRow) : null;
 }
 
 /** Creates a new Vehicle, unassigned. Requires `vehicles:create`. */
@@ -142,16 +153,16 @@ export async function createVehicle(
 ): Promise<Vehicle> {
   await requireCan(supabase, "create");
 
-  const { brand, model, licensePlate } = requireVehicleFields(input);
+  const { licensePlate } = requireVehicleFields(input);
 
   const serviceRole = createServiceRoleSupabaseClient();
   const { data, error } = await serviceRole
     .from("vehicles")
     .insert({
-      brand,
-      model,
       license_plate: licensePlate,
-      vehicle_type: input.vehicleType,
+      brand_id: input.brandId,
+      model_id: input.modelId,
+      type_id: input.typeId,
       tax_expiry_date: input.taxExpiryDate ?? null,
       insurance_expiry_date: input.insuranceExpiryDate ?? null,
     })
@@ -159,13 +170,10 @@ export async function createVehicle(
     .single();
 
   if (error || !data) {
-    if (error?.code === "23505") {
-      throw new Error("ทะเบียนรถนี้ถูกใช้งานอยู่แล้ว");
-    }
-    throw new Error(error?.message ?? "ไม่สามารถเพิ่มรถได้");
+    throw vehicleWriteError(error, "ไม่สามารถเพิ่มรถได้");
   }
 
-  return toVehicle(data as VehicleRow);
+  return toVehicle(data as unknown as VehicleRow);
 }
 
 /** Updates a Vehicle's details (not its assignment — see `assignVehicle`). Requires `vehicles:update`. */
@@ -176,16 +184,16 @@ export async function updateVehicle(
 ): Promise<Vehicle> {
   await requireCan(supabase, "update");
 
-  const { brand, model, licensePlate } = requireVehicleFields(input);
+  const { licensePlate } = requireVehicleFields(input);
 
   const serviceRole = createServiceRoleSupabaseClient();
   const { data, error } = await serviceRole
     .from("vehicles")
     .update({
-      brand,
-      model,
       license_plate: licensePlate,
-      vehicle_type: input.vehicleType,
+      brand_id: input.brandId,
+      model_id: input.modelId,
+      type_id: input.typeId,
       tax_expiry_date: input.taxExpiryDate ?? null,
       insurance_expiry_date: input.insuranceExpiryDate ?? null,
       updated_at: new Date().toISOString(),
@@ -195,13 +203,10 @@ export async function updateVehicle(
     .single();
 
   if (error || !data) {
-    if (error?.code === "23505") {
-      throw new Error("ทะเบียนรถนี้ถูกใช้งานอยู่แล้ว");
-    }
-    throw new Error(error?.message ?? "ไม่พบรถคันนี้");
+    throw vehicleWriteError(error, "ไม่พบรถคันนี้");
   }
 
-  return toVehicle(data as VehicleRow);
+  return toVehicle(data as unknown as VehicleRow);
 }
 
 /**
@@ -273,7 +278,7 @@ export async function assignVehicle(
     throw new Error(error?.message ?? "ไม่พบรถคันนี้");
   }
 
-  return toVehicle(data as VehicleRow);
+  return toVehicle(data as unknown as VehicleRow);
 }
 
 /** Unassigns a Vehicle, leaving it available. Requires `vehicles:update`. */
@@ -295,7 +300,7 @@ export async function unassignVehicle(
     throw new Error(error?.message ?? "ไม่พบรถคันนี้");
   }
 
-  return toVehicle(data as VehicleRow);
+  return toVehicle(data as unknown as VehicleRow);
 }
 
 /**
