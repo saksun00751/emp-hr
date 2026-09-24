@@ -155,7 +155,7 @@ export async function listAppVehicles(personId: string): Promise<AppVehicle[]> {
       licensePlate: v.license_plate as string,
       label: `${v.license_plate} · ${v.brand} ${v.model}`,
       isMine: v.assigned_employee_id === personId,
-      lastOdometer: last.get(v.id)?.odometer ?? null,
+      lastOdometer: wholeKm(last.get(v.id)?.odometer ?? null),
       lastOdometerAt: last.get(v.id)?.at ?? null,
     }))
     .sort((a, b) => Number(b.isMine) - Number(a.isMine) || a.licensePlate.localeCompare(b.licensePlate, "th"));
@@ -187,6 +187,13 @@ const ISSUE_SELECT =
 
 const num = (value: number | null) => (value === null ? null : Number(value));
 
+/**
+ * Odometer as the Employee App sees it: whole km. `fuel_issues.odometer` is numeric(12,1) (back office can
+ * record 48210.5) but the app's field is an integer, and a decimal would fail decoding of the whole payload.
+ * Only for output — the "must increase" check keeps using the exact value.
+ */
+export const wholeKm = (value: number | null) => (value === null ? null : Math.floor(Number(value)));
+
 async function toRecords(rows: IssueRow[]): Promise<AppIssueRecord[]> {
   const pathsOf = (r: IssueRow) => [r.photo_path, ...(r.extra_photo_paths ?? [])].filter((p): p is string => !!p);
   const urls = await signFuelAppPhotos(rows.flatMap(pathsOf));
@@ -201,7 +208,7 @@ async function toRecords(rows: IssueRow[]): Promise<AppIssueRecord[]> {
     litres: Number(r.litres),
     meterBefore: num(r.meter_before),
     meterAfter: num(r.meter_after),
-    odometer: num(r.odometer),
+    odometer: wholeKm(r.odometer),
     photoUrls: pathsOf(r).flatMap((p) => (urls.has(p) ? [urls.get(p)!] : [])),
     note: r.note,
   }));
