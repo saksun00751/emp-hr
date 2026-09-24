@@ -12,9 +12,15 @@ export interface FuelDepot {
   isActive: boolean;
   receivedLitres: number;
   issuedLitres: number;
+  transferredInLitres: number;
+  transferredOutLitres: number;
   balanceLitres: number;
   /** balance <= low-stock threshold */
   isLow: boolean;
+  /** Vehicle whose cargo tank this depot is (ADR-0012); null for a plain depot. */
+  vehicleId: string | null;
+  /** "plate · brand model" of the linked vehicle; null when unlinked. */
+  vehicleLabel: string | null;
 }
 
 export interface SaveDepotInput {
@@ -25,10 +31,12 @@ export interface SaveDepotInput {
   lowStockLitres: number;
   openingBalanceLitres: number;
   isActive: boolean;
+  /** Link the depot to an active vehicle (one depot per vehicle). null unlinks. */
+  vehicleId?: string | null;
 }
 
 export interface LedgerRow {
-  kind: "receipt" | "issue";
+  kind: "receipt" | "issue" | "transfer_in" | "transfer_out";
   id: string;
   depotId: string;
   depotName: string;
@@ -38,7 +46,7 @@ export interface LedgerRow {
   label: string;
   hasFile: boolean;
   recordedBy: string | null;
-  /** Receipts: 0 or 1. Issues: photo 1 plus extra photos. */
+  /** Receipts: 0 or 1. Issues and transfers: photo 1 plus extra photos. For transfers `label` is the other depot. */
   fileCount: number;
   /** Issues recorded through the Employee App; null otherwise. */
   meterBefore: number | null;
@@ -47,7 +55,7 @@ export interface LedgerRow {
 }
 
 const DEPOT_COLUMNS =
-  "id, name, fuel_type_id, capacity_litres, low_stock_litres, opening_balance_litres, is_active, fuel_types(name)";
+  "id, name, fuel_type_id, capacity_litres, low_stock_litres, opening_balance_litres, is_active, vehicle_id, fuel_types(name)";
 
 interface DepotRow {
   id: string;
@@ -57,6 +65,7 @@ interface DepotRow {
   low_stock_litres: number;
   opening_balance_litres: number;
   is_active: boolean;
+  vehicle_id: string | null;
   fuel_types: { name: string } | null;
 }
 
@@ -64,6 +73,8 @@ interface BalanceRow {
   depot_id: string;
   received_litres: number;
   issued_litres: number;
+  transferred_in_litres: number;
+  transferred_out_litres: number;
   balance_litres: number;
 }
 
@@ -75,7 +86,7 @@ async function readBalances(ids: string[]): Promise<Map<string, BalanceRow>> {
   for (let i = 0; i < ids.length; i += BALANCE_CHUNK) {
     const { data, error } = await serviceRole()
       .from("fuel_depot_balances")
-      .select("depot_id, received_litres, issued_litres, balance_litres")
+      .select("depot_id, received_litres, issued_litres, transferred_in_litres, transferred_out_litres, balance_litres")
       .in("depot_id", ids.slice(i, i + BALANCE_CHUNK));
     if (error) throw new Error(error.message);
     for (const row of data as BalanceRow[]) balances.set(row.depot_id, row);
@@ -83,7 +94,25 @@ async function readBalances(ids: string[]): Promise<Map<string, BalanceRow>> {
   return balances;
 }
 
-function toDepot(row: DepotRow, balance: BalanceRow | undefined): FuelDepot {
+/**
+ * Labels for linked vehicles. Read with the service role: a stock reader is
+ * not guaranteed `vehicles:read`, and the caller was already gated.
+ */
+async function readVehicleLabels(rows: DepotRow[]): Promise<Map<string, string>> {
+  const ids = [...new Set(rows.map((row) => row.vehicle_id).filter((id): id is string => !!id))];
+  const labels = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += BALANCE_CHUNK) {
+    const { data, error } = await serviceRole()
+      .from("vehicles")
+      .select("id, license_plate, brand, model")
+      .in("id", ids.slice(i, i + BALANCE_CHUNK));
+    if (error) throw new Error(error.message);
+    for (const v of data ?? []) labels.set(v.id, `${v.license_plate} · ${v.brand} ${v.model}`);
+  }
+  return labels;
+}
+
+function toDepot(row: DepotRow, balance: BalanceRow | undefined, vehicleLabels: Map<string, string>): FuelDepot {
   const balanceLitres = Number(balance?.balance_litres ?? row.opening_balance_litres);
   const lowStockLitres = Number(row.low_stock_litres);
   return {
@@ -97,8 +126,12 @@ function toDepot(row: DepotRow, balance: BalanceRow | undefined): FuelDepot {
     isActive: row.is_active,
     receivedLitres: Number(balance?.received_litres ?? 0),
     issuedLitres: Number(balance?.issued_litres ?? 0),
+    transferredInLitres: Number(balance?.transferred_in_litres ?? 0),
+    transferredOutLitres: Number(balance?.transferred_out_litres ?? 0),
     balanceLitres,
     isLow: balanceLitres <= lowStockLitres,
+    vehicleId: row.vehicle_id,
+    vehicleLabel: row.vehicle_id ? (vehicleLabels.get(row.vehicle_id) ?? null) : null,
   };
 }
 
@@ -113,8 +146,8 @@ export async function listDepots(
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as DepotRow[];
-  const balances = await readBalances(rows.map((row) => row.id));
-  return rows.map((row) => toDepot(row, balances.get(row.id)));
+  const [balances, vehicleLabels] = await Promise.all([readBalances(rows.map((row) => row.id)), readVehicleLabels(rows)]);
+  return rows.map((row) => toDepot(row, balances.get(row.id), vehicleLabels));
 }
 
 export async function getDepot(supabase: SupabaseClient, id: string): Promise<FuelDepot | null> {
@@ -123,7 +156,8 @@ export async function getDepot(supabase: SupabaseClient, id: string): Promise<Fu
   if (error) throw new Error(error.message);
   if (!data) return null;
   const row = data as unknown as DepotRow;
-  return toDepot(row, (await readBalances([row.id])).get(row.id));
+  const [balances, vehicleLabels] = await Promise.all([readBalances([row.id]), readVehicleLabels([row])]);
+  return toDepot(row, balances.get(row.id), vehicleLabels);
 }
 
 function requireNumber(value: number, message: string) {
@@ -151,6 +185,7 @@ export async function saveDepot(supabase: SupabaseClient, input: SaveDepotInput)
     p_low_stock: lowStock,
     p_opening: opening,
     p_is_active: input.isActive,
+    p_vehicle_id: input.vehicleId ?? null,
   });
 }
 
@@ -166,7 +201,7 @@ export async function deleteDepot(supabase: SupabaseClient, id: string): Promise
 }
 
 interface LedgerDbRow {
-  kind: "receipt" | "issue";
+  kind: LedgerRow["kind"];
   id: string;
   depot_id: string;
   depot_name: string;
@@ -183,7 +218,7 @@ interface LedgerDbRow {
 }
 
 /**
- * Receipts and issues with a per-depot running balance. Requires
+ * Receipts, issues and transfers (both legs) with a per-depot running balance. Requires
  * `fuel_stock:read`: the ledger is a stock view, so it shows issue litres
  * and vehicle plates to stock readers too.
  */

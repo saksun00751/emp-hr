@@ -97,7 +97,7 @@ describe("fuel transfers (database)", () => {
   });
 
   it("rejects the same depot, mismatched fuel types and inactive depots", async () => {
-    const { actor, from, to } = await pair();
+    const { actor, from } = await pair();
     await expect(saveTransfer({ actor, from, to: from })).rejects.toMatchObject({ code: "FUEL_SAME_DEPOT" });
 
     const other = await depot(actor, await seedFuelType(), { opening: 0 });
@@ -222,7 +222,7 @@ describe("fuel transfers (database)", () => {
   });
 
   it("names the app person as the recorder", async () => {
-    const { actor, from, to } = await pair();
+    const { from, to } = await pair();
     const person = await seedPerson();
     await saveTransfer({ actor: null, from, to, litres: 10, via: "app", person, meterBefore: 1, meterAfter: 11, photo: "app/x.jpg", extra: ["app/y.jpg"] });
     const rows = await callFuelRpc<Array<Record<string, unknown>>>("fuel_ledger", {

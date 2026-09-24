@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAnyFuelRead, serviceRole } from "./access";
 import { diffAuditData, type AuditChange } from "./audit-diff";
 
-export const AUDIT_TABLES = ["fuel_types", "fuel_depots", "fuel_receipts", "fuel_issues"] as const;
+export const AUDIT_TABLES = ["fuel_types", "fuel_depots", "fuel_receipts", "fuel_issues", "fuel_transfers"] as const;
 export type AuditTable = (typeof AUDIT_TABLES)[number];
 
 export const AUDIT_TABLE_LABELS: Record<AuditTable, string> = {
@@ -10,6 +10,7 @@ export const AUDIT_TABLE_LABELS: Record<AuditTable, string> = {
   fuel_depots: "คลัง",
   fuel_receipts: "รับน้ำมัน",
   fuel_issues: "จ่ายน้ำมัน",
+  fuel_transfers: "ย้ายน้ำมัน",
 };
 
 export interface AuditEntry {

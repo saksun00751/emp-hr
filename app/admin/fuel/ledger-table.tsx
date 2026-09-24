@@ -71,7 +71,7 @@ export function LedgerTable({
             {showRunning && <TableCell className="text-right tabular-nums">{fmtLitres(r.runningBalance)}</TableCell>}
             <TableCell>{r.recordedBy ?? "-"}</TableCell>
             <TableCell>
-              <RecordRowActions kind={r.kind} id={r.id} />
+              {(r.kind === "receipt" || r.kind === "issue") && <RecordRowActions kind={r.kind} id={r.id} />}
             </TableCell>
           </TableRow>
         ))}
