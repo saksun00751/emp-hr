@@ -8,7 +8,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ kind
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
     return new Response("not found", { status: 404 });
   }
-  // Optional photo number, 1..3 (issues only). Anything else is a 404.
+  // Optional photo number, 1..3 (issues and transfers only). Anything else is a 404.
   const rawN = new URL(request.url).searchParams.get("n");
   const n = rawN === null ? 1 : /^[1-3]$/.test(rawN) ? Number(rawN) : 0;
   if (n === 0) return new Response("not found", { status: 404 });

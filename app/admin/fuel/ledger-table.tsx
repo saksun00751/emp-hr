@@ -4,6 +4,19 @@ import type { LedgerRow } from "@/lib/fuel/depots";
 import { fmtDateTime, fmtLitres, fmtMeter } from "./format";
 import { RecordRowActions } from "./record-buttons";
 
+const KIND_LABELS: Record<LedgerRow["kind"], string> = {
+  receipt: "รับ",
+  issue: "จ่าย",
+  transfer_in: "ย้ายเข้า",
+  transfer_out: "ย้ายออก",
+};
+
+function rowLabel(r: LedgerRow) {
+  if (r.kind === "transfer_in") return r.label ? `จาก ${r.label}` : "-";
+  if (r.kind === "transfer_out") return r.label ? `ไปที่ ${r.label}` : "-";
+  return r.label || "-";
+}
+
 export function LedgerTable({
   rows,
   showDepot,
@@ -33,17 +46,17 @@ export function LedgerTable({
           <TableRow key={`${r.kind}-${r.id}`}>
             <TableCell className="whitespace-nowrap">{fmtDateTime(r.occurredAt)}</TableCell>
             <TableCell>
-              <Badge variant={r.kind === "receipt" ? "secondary" : "outline"}>{r.kind === "receipt" ? "รับ" : "จ่าย"}</Badge>
+              <Badge variant={r.kind === "receipt" ? "secondary" : "outline"}>{KIND_LABELS[r.kind]}</Badge>
             </TableCell>
             {showDepot && <TableCell>{r.depotName}</TableCell>}
             <TableCell>
-              {r.label || "-"}
+              {rowLabel(r)}
               {r.recordedVia === "app" && (
                 <Badge variant="secondary" className="ml-2">
                   แอป
                 </Badge>
               )}
-              {r.kind === "issue" && r.meterBefore !== null && r.meterAfter !== null && (
+              {r.kind !== "receipt" && r.meterBefore !== null && r.meterAfter !== null && (
                 <div className="text-xs text-muted-foreground tabular-nums">
                   มิเตอร์ {fmtMeter(r.meterBefore)} → {fmtMeter(r.meterAfter)}
                 </div>
@@ -56,7 +69,7 @@ export function LedgerTable({
                     </a>
                   ) : (
                     Array.from({ length: Math.min(r.fileCount, 3) }, (_, i) => (
-                      <a key={i} className="underline" href={`/admin/fuel/attachment/issue/${r.id}?n=${i + 1}`} target="_blank">
+                      <a key={i} className="underline" href={`/admin/fuel/attachment/${r.kind === "issue" ? "issue" : "transfer"}/${r.id}?n=${i + 1}`} target="_blank">
                         รูป {i + 1}
                       </a>
                     ))
@@ -71,7 +84,7 @@ export function LedgerTable({
             {showRunning && <TableCell className="text-right tabular-nums">{fmtLitres(r.runningBalance)}</TableCell>}
             <TableCell>{r.recordedBy ?? "-"}</TableCell>
             <TableCell>
-              {(r.kind === "receipt" || r.kind === "issue") && <RecordRowActions kind={r.kind} id={r.id} />}
+              <RecordRowActions kind={r.kind === "transfer_in" || r.kind === "transfer_out" ? "transfer" : r.kind} id={r.id} />
             </TableCell>
           </TableRow>
         ))}

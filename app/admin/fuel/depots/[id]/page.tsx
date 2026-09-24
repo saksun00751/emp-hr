@@ -61,11 +61,13 @@ export default async function DepotPage({
         </div>
         <FuelNav active="/admin/fuel" />
 
-        <dl className="grid gap-3 sm:grid-cols-4">
+        <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {[
             ["ยอดยกมา", depot.openingBalanceLitres],
             ["รับรวม", depot.receivedLitres],
             ["จ่ายรวม", depot.issuedLitres],
+            ["ย้ายเข้ารวม", depot.transferredInLitres],
+            ["ย้ายออกรวม", depot.transferredOutLitres],
             ["คงเหลือ", depot.balanceLitres],
           ].map(([label, value]) => (
             <div key={label as string} className="rounded-lg border p-3">

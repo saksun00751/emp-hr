@@ -20,6 +20,8 @@ export async function fuelPageContext() {
     issueCreate: has("fuel_records", "create"),
     issueUpdate: has("fuel_records", "update"),
     issueDelete: has("fuel_records", "delete"),
+    transferUpdate: has("fuel_stock", "update"),
+    transferDelete: has("fuel_stock", "delete"),
   };
 
   return {

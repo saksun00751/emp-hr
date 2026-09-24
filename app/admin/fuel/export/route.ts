@@ -37,8 +37,8 @@ export async function GET(request: Request) {
       ["วันเวลา", "ประเภท", "รายละเอียด", "ลิตร", "คงเหลือ", "ผู้บันทึก"],
       rows.map((r) => [
         new Date(r.occurredAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }),
-        r.kind === "receipt" ? "รับ" : "จ่าย",
-        r.label,
+        { receipt: "รับ", issue: "จ่าย", transfer_in: "ย้ายเข้า", transfer_out: "ย้ายออก" }[r.kind],
+        r.kind === "transfer_in" ? `จาก ${r.label}` : r.kind === "transfer_out" ? `ไปที่ ${r.label}` : r.label,
         r.deltaLitres.toFixed(2),
         r.runningBalance.toFixed(2),
         r.recordedBy,

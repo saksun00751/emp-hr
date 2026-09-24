@@ -78,7 +78,7 @@ export function DepotDialog({
                 <NativeSelectOption key={t.id} value={t.id}>{t.name}</NativeSelectOption>
               ))}
             </NativeSelect>
-            {depot && depot.receivedLitres + depot.issuedLitres > 0 && (
+            {depot && depot.receivedLitres + depot.issuedLitres + depot.transferredInLitres + depot.transferredOutLitres > 0 && (
               <p className="text-xs text-muted-foreground">คลังนี้มีรายการแล้ว จึงเปลี่ยนชนิดน้ำมันไม่ได้</p>
             )}
           </div>

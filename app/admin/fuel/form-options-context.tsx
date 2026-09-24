@@ -10,6 +10,9 @@ export interface FuelPermissions {
   issueCreate: boolean;
   issueUpdate: boolean;
   issueDelete: boolean;
+  /** Transfers are governed by fuel_stock. */
+  transferUpdate: boolean;
+  transferDelete: boolean;
 }
 
 const Context = createContext<{ options: FuelFormOptions; can: FuelPermissions } | null>(null);
