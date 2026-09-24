@@ -11,6 +11,11 @@ export interface FuelIssue {
   litres: number;
   odometer: number | null;
   photoPath: string | null;
+  /** Photos 2 and 3 (Employee App only). Read-only here. */
+  extraPhotoPaths: string[];
+  meterBefore: number | null;
+  meterAfter: number | null;
+  recordedVia: "admin" | "app";
   note: string | null;
 }
 
@@ -43,7 +48,7 @@ export interface VehicleHistoryRow extends ConsumptionRow {
   employeeName: string;
 }
 
-const COLUMNS = "id, depot_id, vehicle_id, employee_id, issued_at, litres, odometer, photo_path, note";
+const COLUMNS = "id, depot_id, vehicle_id, employee_id, issued_at, litres, odometer, photo_path, note, extra_photo_paths, meter_before, meter_after, recorded_via";
 
 interface IssueRow {
   id: string;
@@ -55,6 +60,10 @@ interface IssueRow {
   odometer: number | null;
   photo_path: string | null;
   note: string | null;
+  extra_photo_paths: string[] | null;
+  meter_before: number | null;
+  meter_after: number | null;
+  recorded_via: "admin" | "app";
 }
 
 function toIssue(row: IssueRow): FuelIssue {
@@ -67,6 +76,10 @@ function toIssue(row: IssueRow): FuelIssue {
     litres: Number(row.litres),
     odometer: row.odometer === null ? null : Number(row.odometer),
     photoPath: row.photo_path,
+    extraPhotoPaths: row.extra_photo_paths ?? [],
+    meterBefore: row.meter_before === null ? null : Number(row.meter_before),
+    meterAfter: row.meter_after === null ? null : Number(row.meter_after),
+    recordedVia: row.recorded_via,
     note: row.note,
   };
 }
