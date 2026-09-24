@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { callFuelRpc, serviceRole } from "@/lib/fuel/access";
 import { ownerSession, seedFuelType, seedPerson, seedVehicle, unique } from "./fuel-helpers";
 
-/** SQL-level tests for fuel_save_transfer / fuel_delete_transfer and the vehicle link (no lib/fuel services). */
+/** SQL-level tests for fuel_save_transfer / fuel_delete_transfer (no lib/fuel services); keepers are in fuel-keepers-db.test.ts. */
 
 async function actorId() {
   return (await ownerSession()).id;
@@ -11,7 +11,7 @@ async function actorId() {
 async function depot(
   actor: string,
   fuelTypeId: string,
-  opts: { opening?: number; capacity?: number; vehicleId?: string | null; active?: boolean; id?: string | null } = {}
+  opts: { opening?: number; capacity?: number; keepers?: string[] | null; active?: boolean; id?: string | null } = {}
 ) {
   return callFuelRpc<string>("fuel_save_depot", {
     p_actor: actor,
@@ -22,7 +22,7 @@ async function depot(
     p_low_stock: 0,
     p_opening: opts.opening ?? 0,
     p_is_active: opts.active ?? true,
-    p_vehicle_id: opts.vehicleId ?? null,
+    p_keeper_ids: opts.keepers ?? null,
   });
 }
 
@@ -259,48 +259,22 @@ describe("fuel transfers (database)", () => {
     ).rejects.toMatchObject({ code: "FUEL_TYPE_LOCKED" });
   });
 
-  it("links a depot to an active vehicle, one depot per vehicle", async () => {
-    const actor = await actorId();
-    const type = await seedFuelType();
-    const vehicle = await seedVehicle();
-    const a = await depot(actor, type, { vehicleId: vehicle });
-    expect((await serviceRole().from("fuel_depots").select("vehicle_id").eq("id", a).single()).data?.vehicle_id).toBe(vehicle);
-    await expect(depot(actor, type, { vehicleId: vehicle })).rejects.toMatchObject({ code: "FUEL_VEHICLE_ALREADY_LINKED" });
-    await expect(depot(actor, type, { vehicleId: await seedVehicle(false) })).rejects.toMatchObject({
-      code: "FUEL_VEHICLE_INACTIVE",
-    });
-    // the same depot may be saved again with the same vehicle, and unlinked
-    await callFuelRpc("fuel_save_depot", {
-      p_actor: actor, p_id: a, p_name: unique("คลัง"), p_fuel_type_id: type, p_capacity: 1000,
-      p_low_stock: 0, p_opening: 0, p_is_active: true, p_vehicle_id: vehicle,
-    });
-    // concurrent links of one vehicle: exactly one wins
-    const v2 = await seedVehicle();
-    const settled = await Promise.allSettled([depot(actor, type, { vehicleId: v2 }), depot(actor, type, { vehicleId: v2 })]);
-    expect(settled.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect((settled.find((r) => r.status === "rejected") as PromiseRejectedResult).reason.code).toBe("FUEL_VEHICLE_ALREADY_LINKED");
-  });
-
-  it("keeps the old eight-argument save_depot call working (no vehicle)", async () => {
+  it("keeps the eight-argument save_depot call working (keepers stay empty)", async () => {
     const actor = await actorId();
     const id = await callFuelRpc<string>("fuel_save_depot", {
       p_actor: actor, p_id: null, p_name: unique("คลัง"), p_fuel_type_id: await seedFuelType(), p_capacity: 10,
       p_low_stock: 0, p_opening: 0, p_is_active: true,
     });
-    expect((await serviceRole().from("fuel_depots").select("vehicle_id").eq("id", id).single()).data?.vehicle_id).toBeNull();
+    expect((await serviceRole().from("fuel_depots").select("keeper_person_ids").eq("id", id).single()).data?.keeper_person_ids).toEqual([]);
   });
 
-  it("blocks retiring a vehicle that backs an active depot until it is unlinked", async () => {
-    const actor = await actorId();
-    const type = await seedFuelType();
+  it("lets a vehicle with an assignee be retired only after it is unassigned (original rule only)", async () => {
     const vehicle = await seedVehicle();
-    const id = await depot(actor, type, { vehicleId: vehicle });
+    const person = await seedPerson();
+    await serviceRole().from("vehicles").update({ assigned_employee_id: person }).eq("id", vehicle);
     const retire = () => serviceRole().from("vehicles").update({ is_active: false }).eq("id", vehicle);
-    expect((await retire()).error?.message).toContain("unlinked from its fuel depot");
-    await callFuelRpc("fuel_save_depot", {
-      p_actor: actor, p_id: id, p_name: unique("คลัง"), p_fuel_type_id: type, p_capacity: 1000,
-      p_low_stock: 0, p_opening: 0, p_is_active: true, p_vehicle_id: null,
-    });
+    expect((await retire()).error?.message).toContain("unassigned before retirement");
+    await serviceRole().from("vehicles").update({ assigned_employee_id: null }).eq("id", vehicle);
     expect((await retire()).error).toBeNull();
   });
 
