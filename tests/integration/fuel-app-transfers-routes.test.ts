@@ -182,7 +182,6 @@ describe("POST /fuel/transfers", () => {
     const first = await post(ctx.token, payload);
     expect(first.status).toBe(201);
     const created = await first.json();
-    console.log("LITRES_ONLY_RESPONSE " + JSON.stringify(created));
     expect(created.data).toMatchObject({ litres: 250.5, meterBefore: null, meterAfter: null });
     const retry = await post(ctx.token, payload);
     expect(retry.status).toBe(200);
