@@ -368,10 +368,20 @@ describe("assignVehicle / unassignVehicle", () => {
 describe("vehicle catalog references", () => {
   it("returns the type name and keeps brand/model text in sync", async () => {
     const owner = await ownerClient();
-    const vehicle = await createVehicle(owner, await minimalInput({ brand: "Mitsubishi", model: "Triton" }));
+    const catalog = await seedCatalog({
+      typeName: uniquePlate("ประเภท"),
+      brandName: "Mitsubishi",
+      modelName: "Triton",
+    });
+    const vehicle = await createVehicle(owner, {
+      brandId: catalog.brandId,
+      modelId: catalog.modelId,
+      typeId: catalog.typeId,
+      licensePlate: uniquePlate("กก"),
+    });
     expect(vehicle.brand).toBe("Mitsubishi");
     expect(vehicle.model).toBe("Triton");
-    expect(vehicle.typeName).toBe("กระบะ");
+    expect(vehicle.typeName).toBe(catalog.typeName);
   });
 
   it("rejects a model that does not belong to the chosen brand", async () => {
@@ -389,5 +399,49 @@ describe("vehicle catalog references", () => {
     await expect(createVehicle(owner, { ...input, typeId: "" })).rejects.toThrow("กรุณาเลือกประเภทรถ");
     await expect(createVehicle(owner, { ...input, brandId: "" })).rejects.toThrow("กรุณาเลือกยี่ห้อรถ");
     await expect(createVehicle(owner, { ...input, modelId: "" })).rejects.toThrow("กรุณาเลือกรุ่นรถ");
+  });
+
+  it("rejects an update whose model belongs to a different brand", async () => {
+    const owner = await ownerClient();
+    const b1 = await seedCatalog({ brandName: "Ford", modelName: "Ranger" });
+    const b2 = await seedCatalog({ brandName: "Mazda", modelName: "BT-50" });
+    const vehicle = await createVehicle(owner, await minimalInput({ brand: "Ford", model: "Ranger" }));
+    await expect(
+      updateVehicle(owner, vehicle.id, {
+        brandId: b2.brandId,
+        modelId: b1.modelId,
+        typeId: b1.typeId,
+        licensePlate: vehicle.licensePlate,
+      })
+    ).rejects.toThrow("รุ่นรถไม่ตรงกับยี่ห้อที่เลือก");
+  });
+
+  it("updates the type and returns the new type name", async () => {
+    const owner = await ownerClient();
+    const vehicle = await createVehicle(owner, await minimalInput());
+    const other = await seedCatalog({ typeName: uniquePlate("ประเภท") });
+    const updated = await updateVehicle(owner, vehicle.id, {
+      brandId: vehicle.brandId!,
+      modelId: vehicle.modelId!,
+      typeId: other.typeId,
+      licensePlate: vehicle.licensePlate,
+    });
+    expect(updated.typeName).toBe(other.typeName);
+  });
+
+  it("rejects a well-formed but nonexistent type id", async () => {
+    const owner = await ownerClient();
+    const input = await minimalInput();
+    await expect(createVehicle(owner, { ...input, typeId: crypto.randomUUID() })).rejects.toThrow(
+      "ไม่พบประเภท ยี่ห้อ หรือรุ่นที่เลือก"
+    );
+  });
+
+  it("rejects a malformed type id", async () => {
+    const owner = await ownerClient();
+    const input = await minimalInput();
+    await expect(createVehicle(owner, { ...input, typeId: "abc" })).rejects.toThrow(
+      "ข้อมูลประเภท ยี่ห้อ หรือรุ่นไม่ถูกต้อง"
+    );
   });
 });

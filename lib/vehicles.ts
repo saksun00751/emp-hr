@@ -99,6 +99,8 @@ function requireVehicleFields(input: CreateVehicleInput) {
 /** Maps a failed insert/update to a Thai message; `fallback` is used for unknown errors. */
 function vehicleWriteError(error: { code?: string; message: string } | null, fallback: string): Error {
   if (error?.code === "23505") return new Error("ทะเบียนรถนี้ถูกใช้งานอยู่แล้ว");
+  if (error?.code === "22P02") return new Error("ข้อมูลประเภท ยี่ห้อ หรือรุ่นไม่ถูกต้อง");
+  // The CHECK vehicles_model_requires_brand (23514) is unreachable here: brandId is required whenever modelId is.
   if (error?.code === "23503") {
     return new Error(
       error.message.includes("vehicles_brand_model_fk")
