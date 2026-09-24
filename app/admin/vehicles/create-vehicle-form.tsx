@@ -13,14 +13,14 @@ import {
 import { Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DatePicker } from "@/components/ui/date-picker";
-import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS } from "@/lib/vehicles";
+import type { VehicleCatalogs } from "@/lib/vehicle-catalog";
+import { VehicleCatalogFields } from "./vehicle-catalog-fields";
 import { toast } from "sonner";
 
 const initialState: VehiclesActionState = {};
 
-export function CreateVehicleForm() {
+export function CreateVehicleForm({ catalogs }: { catalogs: VehicleCatalogs }) {
   const [open, setOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState(createVehicleAction, initialState);
@@ -49,31 +49,10 @@ export function CreateVehicleForm() {
           <DialogTitle>เพิ่มรถบริษัท</DialogTitle>
         </DialogHeader>
         <form ref={formRef} action={action} className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="brand">ยี่ห้อ</Label>
-              <Input id="brand" name="brand" required />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="model">รุ่น</Label>
-              <Input id="model" name="model" required />
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="licensePlate">ทะเบียนรถ</Label>
-              <Input id="licensePlate" name="licensePlate" required />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="vehicleType">ประเภทรถ</Label>
-              <NativeSelect id="vehicleType" name="vehicleType" defaultValue="sedan">
-                {VEHICLE_TYPES.map((type) => (
-                  <NativeSelectOption key={type} value={type}>
-                    {VEHICLE_TYPE_LABELS[type]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
+          <VehicleCatalogFields catalogs={catalogs} />
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="licensePlate">ทะเบียนรถ</Label>
+            <Input id="licensePlate" name="licensePlate" required />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1">

@@ -1,7 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth";
 import { listVehicles, PermissionDeniedError } from "@/lib/vehicles";
 import { listEmployees } from "@/lib/employees";
+import { listAllCatalogs } from "@/lib/vehicle-catalog";
+import { Button } from "@/components/ui/button";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CreateVehicleForm } from "./create-vehicle-form";
@@ -55,6 +58,8 @@ export default async function VehiclesPage() {
     employees = [];
   }
 
+  const catalogs = await listAllCatalogs(supabase);
+
   return (
     <div className="admin-page">
       <div className="admin-page-header">
@@ -65,7 +70,12 @@ export default async function VehiclesPage() {
             จัดการรถของบริษัทและการผูกรถกับพนักงาน
           </p>
         </div>
-        {canCreate && <CreateVehicleForm />}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" nativeButton={false} render={<Link href="/admin/vehicles/catalog" />}>
+            จัดการประเภท/ยี่ห้อ/รุ่น
+          </Button>
+          {canCreate && <CreateVehicleForm catalogs={catalogs} />}
+        </div>
       </div>
 
       {vehicles.length === 0 ? (
@@ -79,6 +89,7 @@ export default async function VehiclesPage() {
               employees={employees}
               canUpdate={canUpdate}
               canDelete={canDelete}
+              catalogs={catalogs}
             />
           ))}
         </ul>

@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useState } from "react";
 import type { Vehicle } from "@/lib/vehicles";
-import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS } from "@/lib/vehicles";
+import type { VehicleCatalogs } from "@/lib/vehicle-catalog";
+import { VehicleCatalogFields } from "./vehicle-catalog-fields";
 import { isExpiringSoonOrPast } from "@/lib/vehicle-expiry";
 import {
   assignVehicleAction,
@@ -46,11 +47,13 @@ export function VehicleRow({
   employees,
   canUpdate,
   canDelete,
+  catalogs,
 }: {
   vehicle: Vehicle;
   employees: EmployeeOption[];
   canUpdate: boolean;
   canDelete: boolean;
+  catalogs: VehicleCatalogs;
 }) {
   const [editing, setEditing] = useState(false);
   const [updateState, updateAction, updatePending] = useActionState(updateVehicleAction, initialState);
@@ -94,7 +97,7 @@ export function VehicleRow({
             {vehicle.brand} {vehicle.model}
           </p>
           <p className="text-sm text-slate-600 dark:text-slate-300">{vehicle.licensePlate}</p>
-          <p className="text-xs text-muted-foreground">{VEHICLE_TYPE_LABELS[vehicle.vehicleType]}</p>
+          <p className="text-xs text-muted-foreground">{vehicle.typeName ?? "ไม่ระบุประเภท"}</p>
         </div>
         <div className="flex gap-2">
           {canUpdate && (
@@ -106,31 +109,13 @@ export function VehicleRow({
                 </DialogHeader>
                 <form action={updateAction} className="flex flex-col gap-3">
                   <Input type="hidden" name="vehicleId" value={vehicle.id} />
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="flex flex-col gap-1">
-                      <Label>ยี่ห้อ</Label>
-                      <Input name="brand" defaultValue={vehicle.brand} required />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <Label>รุ่น</Label>
-                      <Input name="model" defaultValue={vehicle.model} required />
-                    </div>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="flex flex-col gap-1">
-                      <Label>ทะเบียนรถ</Label>
-                      <Input name="licensePlate" defaultValue={vehicle.licensePlate} required />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <Label>ประเภทรถ</Label>
-                      <NativeSelect name="vehicleType" defaultValue={vehicle.vehicleType}>
-                        {VEHICLE_TYPES.map((type) => (
-                          <NativeSelectOption key={type} value={type}>
-                            {VEHICLE_TYPE_LABELS[type]}
-                          </NativeSelectOption>
-                        ))}
-                      </NativeSelect>
-                    </div>
+                  <VehicleCatalogFields
+                    catalogs={catalogs}
+                    defaults={{ typeId: vehicle.typeId, brandId: vehicle.brandId, modelId: vehicle.modelId }}
+                  />
+                  <div className="flex flex-col gap-1">
+                    <Label>ทะเบียนรถ</Label>
+                    <Input name="licensePlate" defaultValue={vehicle.licensePlate} required />
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="flex flex-col gap-1">

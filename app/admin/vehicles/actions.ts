@@ -7,9 +7,7 @@ import {
   retireVehicle,
   unassignVehicle,
   updateVehicle,
-  VEHICLE_TYPES,
   type CreateVehicleInput,
-  type VehicleType,
 } from "@/lib/vehicles";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 
@@ -30,13 +28,12 @@ function errorMessage(err: unknown, fallback: string): string {
 
 function readVehicleInput(formData: FormData): CreateVehicleInput {
   const str = (key: string) => formData.get(key)?.toString().trim() || null;
-  const vehicleType = formData.get("vehicleType")?.toString() as VehicleType;
 
   return {
-    brand: formData.get("brand")?.toString().trim() ?? "",
-    model: formData.get("model")?.toString().trim() ?? "",
+    brandId: formData.get("brandId")?.toString() ?? "",
+    modelId: formData.get("modelId")?.toString() ?? "",
+    typeId: formData.get("typeId")?.toString() ?? "",
     licensePlate: formData.get("licensePlate")?.toString().trim() ?? "",
-    vehicleType: VEHICLE_TYPES.includes(vehicleType) ? vehicleType : "sedan",
     taxExpiryDate: str("taxExpiryDate"),
     insuranceExpiryDate: str("insuranceExpiryDate"),
   };
