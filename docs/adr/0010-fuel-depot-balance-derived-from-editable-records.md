@@ -10,3 +10,5 @@ We now store only the business records — Fuel Depots (with an opening balance)
 - History is recoverable only through the audit log, not through the records themselves. Auditability is weaker than an immutable ledger — a deliberate trade for simplicity.
 - Backdated records can make the *running* balance negative at some past moment even though the current balance is valid; the range rule applies to the total, not chronologically.
 - Writes use the service-role client, so `auth.uid()` is null inside the functions; the actor is passed as `p_actor` and exposed to the audit trigger through the transaction-local setting `fuel.actor_id`.
+
+ADR-0011 supersedes this ADR's assumption that Fuel Issues are recorded by back-office staff only: Employees now record them through the Employee App.
