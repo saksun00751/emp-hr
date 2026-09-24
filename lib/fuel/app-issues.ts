@@ -89,11 +89,17 @@ export async function listAppDepots(options: { fuelTypeId?: string; excludeId?: 
   }>;
   if (depots.length === 0) return [];
 
-  const { data: balances, error: balanceError } = await admin
-    .from("fuel_depot_balances")
-    .select("depot_id, balance_litres");
-  if (balanceError) throw new Error(balanceError.message);
-  const balanceById = new Map((balances ?? []).map((b) => [b.depot_id as string, Number(b.balance_litres)]));
+  // Only the listed depots, chunked: an unfiltered read of the view is cut at
+  // PostgREST's max-rows and would silently fall back to opening balances.
+  const balanceById = new Map<string, number>();
+  for (let i = 0; i < depots.length; i += 100) {
+    const { data: balances, error: balanceError } = await admin
+      .from("fuel_depot_balances")
+      .select("depot_id, balance_litres")
+      .in("depot_id", depots.slice(i, i + 100).map((d) => d.id));
+    if (balanceError) throw new Error(balanceError.message);
+    for (const b of balances ?? []) balanceById.set(b.depot_id as string, Number(b.balance_litres));
+  }
 
   return depots.map((d) => {
     const balanceLitres = balanceById.get(d.id) ?? Number(d.opening_balance_litres);

@@ -46,11 +46,12 @@ export async function listAuditLog(
   const rows = data ?? [];
   const actorIds = [...new Set(rows.map((r) => r.changed_by).filter((id): id is string => !!id))];
   const names = new Map<string, string>();
-  if (actorIds.length) {
+  // Chunked so many distinct actors never exceed PostgREST's URL length limit.
+  for (let i = 0; i < actorIds.length; i += 100) {
     const { data: profiles, error: profileError } = await serviceRole()
       .from("profiles")
       .select("id, username, display_name")
-      .in("id", actorIds);
+      .in("id", actorIds.slice(i, i + 100));
     if (profileError) throw new Error(profileError.message);
     for (const p of profiles ?? []) names.set(p.id, p.display_name ?? p.username);
   }
