@@ -21,10 +21,11 @@ export function VehicleCatalogFields({
 }) {
   const [brandId, setBrandId] = useState(defaults.brandId ?? "");
   const [modelId, setModelId] = useState(defaults.modelId ?? "");
+  const [typeId, setTypeId] = useState(defaults.typeId ?? "");
   const visible = <T extends { id: string; isActive: boolean }>(items: T[], current?: string | null) =>
     items.filter((item) => item.isActive || item.id === current);
 
-  const models = visible(catalogs.models, modelId).filter((m) => m.brandId === brandId);
+  const models = visible(catalogs.models, defaults.modelId).filter((m) => m.brandId === brandId);
 
   return (
     <>
@@ -74,7 +75,13 @@ export function VehicleCatalogFields({
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="typeId">ประเภทรถ</Label>
-        <NativeSelect id="typeId" name="typeId" required defaultValue={defaults.typeId ?? ""}>
+        <NativeSelect
+          id="typeId"
+          name="typeId"
+          required
+          value={typeId}
+          onChange={(event) => setTypeId(event.target.value)}
+        >
           <NativeSelectOption value="" disabled>
             เลือกประเภท
           </NativeSelectOption>

@@ -114,8 +114,8 @@ export function VehicleRow({
                     defaults={{ typeId: vehicle.typeId, brandId: vehicle.brandId, modelId: vehicle.modelId }}
                   />
                   <div className="flex flex-col gap-1">
-                    <Label>ทะเบียนรถ</Label>
-                    <Input name="licensePlate" defaultValue={vehicle.licensePlate} required />
+                    <Label htmlFor={`licensePlate-${vehicle.id}`}>ทะเบียนรถ</Label>
+                    <Input id={`licensePlate-${vehicle.id}`} name="licensePlate" defaultValue={vehicle.licensePlate} required />
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="flex flex-col gap-1">

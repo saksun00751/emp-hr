@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth";
 import { listVehicles, PermissionDeniedError } from "@/lib/vehicles";
 import { listEmployees } from "@/lib/employees";
-import { listAllCatalogs } from "@/lib/vehicle-catalog";
+import { listAllCatalogs, type VehicleCatalogs } from "@/lib/vehicle-catalog";
 import { Button } from "@/components/ui/button";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
@@ -58,7 +58,14 @@ export default async function VehiclesPage() {
     employees = [];
   }
 
-  const catalogs = await listAllCatalogs(supabase);
+  // Best-effort like the employees list: a catalog failure must not take
+  // down the whole page — the forms just get empty dropdowns.
+  let catalogs: VehicleCatalogs = { types: [], brands: [], models: [] };
+  try {
+    catalogs = await listAllCatalogs(supabase);
+  } catch {
+    catalogs = { types: [], brands: [], models: [] };
+  }
 
   return (
     <div className="admin-page">

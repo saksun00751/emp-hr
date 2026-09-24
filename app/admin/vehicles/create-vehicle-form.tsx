@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { createVehicleAction, type VehiclesActionState } from "./actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,13 +22,11 @@ const initialState: VehiclesActionState = {};
 
 export function CreateVehicleForm({ catalogs }: { catalogs: VehicleCatalogs }) {
   const [open, setOpen] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState(createVehicleAction, initialState);
 
   useEffect(() => {
     if (state.notice) {
       toast.success(state.notice);
-      formRef.current?.reset();
       queueMicrotask(() => setOpen(false));
     } else if (state.error) {
       toast.error(state.error);
@@ -48,7 +46,7 @@ export function CreateVehicleForm({ catalogs }: { catalogs: VehicleCatalogs }) {
         <DialogHeader>
           <DialogTitle>เพิ่มรถบริษัท</DialogTitle>
         </DialogHeader>
-        <form ref={formRef} action={action} className="flex flex-col gap-3">
+        <form action={action} className="flex flex-col gap-3">
           <VehicleCatalogFields catalogs={catalogs} />
           <div className="flex flex-col gap-1">
             <Label htmlFor="licensePlate">ทะเบียนรถ</Label>
