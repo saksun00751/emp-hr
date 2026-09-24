@@ -85,3 +85,11 @@ Code layout: `lib/fuel/app-keepers.ts` (`listKeptDepots`, `assertKeeper`), `lib/
 ## Out of scope
 
 Editing or deleting from the app, transfers out of a kept depot, a depot-wide movement ledger in the app, push notifications, QR scanning, per-keeper permissions inside a depot (all keepers of a depot are equal).
+
+## Amendment (2026-09-25, later): transfer form in the app
+
+Requested by the user for the app's transfer screen:
+
+1. **Order:** the screen shows the **source** depot first ("คลังต้นทาง", the picker) and the **destination** ("คลังปลายทาง", the fixed kept depot) after it.
+2. **Litres are typed directly.** The transfer no longer asks for meter before/after. `POST /fuel/transfers` takes `litres` (number, finite, > 0, ≤ 9,999,999.99, rounded to 2 decimals; malformed → 400 `invalid_request`, non-positive → 422 `litres_not_positive`). `meter_before` / `meter_after` become optional: if both are sent they must satisfy `meter_after > meter_before` and `litres = round(meter_after − meter_before, 2)` (else 422 `meter_not_increasing` / `litres_mismatch`); if only one is sent → 400. The app stops sending them. Meters stay in the database for admin/legacy records. Fuel *issues* and *receipts* are unchanged.
+3. **Evidence photos:** the photo section is titled "รูปหลักฐาน" (1–3 photos, at least one required), no per-photo meter labels.
