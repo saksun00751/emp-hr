@@ -1,0 +1,42 @@
+import { requireEmployeeApp } from "@/lib/employee-app-auth";
+import {
+  createAppIssue,
+  currentBangkokMonth,
+  listAppHistory,
+  parseCreateAppIssueBody,
+} from "@/lib/fuel/app-issues";
+import { fuelErrorResponse, handleFuelRouteError } from "@/lib/fuel/app-route";
+import { isMonth } from "@/lib/fuel/dates";
+
+export const runtime = "nodejs";
+
+/** The caller's own fuel history and monthly summary. `?month=YYYY-MM`, default the current Bangkok month. */
+export async function GET(request: Request) {
+  try {
+    const personId = await requireEmployeeApp(request);
+    const month = new URL(request.url).searchParams.get("month") ?? currentBangkokMonth();
+    if (!isMonth(month)) return fuelErrorResponse(400, "invalid_request", "month ต้องอยู่ในรูปแบบ YYYY-MM");
+    return Response.json({ data: await listAppHistory(personId, month) });
+  } catch (error) {
+    return handleFuelRouteError(error);
+  }
+}
+
+/** Records a fuel issue. 201 on create, 200 when `client_request_id` was already recorded. */
+export async function POST(request: Request) {
+  try {
+    const personId = await requireEmployeeApp(request);
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return fuelErrorResponse(400, "invalid_json", "รูปแบบ JSON ไม่ถูกต้อง");
+    }
+
+    const { record, created } = await createAppIssue(personId, parseCreateAppIssueBody(body));
+    return Response.json({ data: record }, { status: created ? 201 : 200 });
+  } catch (error) {
+    return handleFuelRouteError(error);
+  }
+}
