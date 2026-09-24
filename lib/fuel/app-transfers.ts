@@ -30,8 +30,10 @@ export interface AppTransferRecord {
 export interface CreateAppTransferInput {
   fromDepotId: string;
   toDepotId: string;
-  meterBefore: number;
-  meterAfter: number;
+  litres: number;
+  /** Both or neither; when both are set they must agree with `litres`. */
+  meterBefore: number | null;
+  meterAfter: number | null;
   photoPaths: string[];
   note: string | null;
   clientRequestId: string;
@@ -39,6 +41,7 @@ export interface CreateAppTransferInput {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_METER = 9_999_999_999;
+const MAX_LITRES = 9_999_999.99;
 const MAX_PHOTOS = 3;
 
 // ---------------------------------------------------------------------------
@@ -123,10 +126,14 @@ export function parseCreateAppTransferBody(body: unknown): CreateAppTransferInpu
   for (const key of ["from_depot_id", "to_depot_id", "client_request_id"] as const) {
     if (typeof b[key] !== "string" || !UUID_RE.test(b[key])) invalid(`${key} ไม่ถูกต้อง`);
   }
-  for (const key of ["meter_before", "meter_after"] as const) {
+  if (!isFiniteNumber(b.litres) || b.litres > MAX_LITRES) invalid("litres ไม่ถูกต้อง");
+  const meters = (["meter_before", "meter_after"] as const).map((key) => {
     const value = b[key];
+    if (value === undefined || value === null) return null;
     if (!isFiniteNumber(value) || value < 0 || value > MAX_METER) invalid(`${key} ไม่ถูกต้อง`);
-  }
+    return value;
+  });
+  if ((meters[0] === null) !== (meters[1] === null)) invalid("ต้องส่ง meter_before และ meter_after พร้อมกัน หรือไม่ส่งเลย");
   if (!Array.isArray(b.photo_paths) || b.photo_paths.some((p) => typeof p !== "string")) {
     invalid("photo_paths ไม่ถูกต้อง");
   }
@@ -139,8 +146,9 @@ export function parseCreateAppTransferBody(body: unknown): CreateAppTransferInpu
   return {
     fromDepotId: (b.from_depot_id as string).toLowerCase(),
     toDepotId: (b.to_depot_id as string).toLowerCase(),
-    meterBefore: b.meter_before as number,
-    meterAfter: b.meter_after as number,
+    litres: b.litres,
+    meterBefore: meters[0],
+    meterAfter: meters[1],
     photoPaths: b.photo_paths as string[],
     note,
     clientRequestId: (b.client_request_id as string).toLowerCase(),
@@ -167,12 +175,20 @@ export async function createAppTransfer(
 
   const destination = await assertKeeper(personId, input.toDepotId);
 
-  const meterBefore = round2(input.meterBefore);
-  const meterAfter = round2(input.meterAfter);
-  if (!(meterAfter > meterBefore)) {
-    throw new AppFuelError("meter_not_increasing", "มิเตอร์หลังต้องมากกว่ามิเตอร์ก่อนย้าย");
+  const litres = round2(input.litres);
+  if (!(litres > 0)) throw new AppFuelError("litres_not_positive", "จำนวนลิตรต้องมากกว่า 0");
+  let meterBefore: number | null = null;
+  let meterAfter: number | null = null;
+  if (input.meterBefore !== null && input.meterAfter !== null) {
+    meterBefore = round2(input.meterBefore);
+    meterAfter = round2(input.meterAfter);
+    if (!(meterAfter > meterBefore)) {
+      throw new AppFuelError("meter_not_increasing", "มิเตอร์หลังต้องมากกว่ามิเตอร์ก่อนย้าย");
+    }
+    if (Math.round(meterAfter * 100 - meterBefore * 100) / 100 !== litres) {
+      throw new AppFuelError("litres_mismatch", "จำนวนลิตรไม่ตรงกับผลต่างของมิเตอร์");
+    }
   }
-  const litres = Math.round(meterAfter * 100 - meterBefore * 100) / 100;
 
   const paths = [...new Set(input.photoPaths)];
   if (paths.length === 0) throw new AppFuelError("photo_required", "กรุณาแนบรูปหลักฐานอย่างน้อย 1 รูป");

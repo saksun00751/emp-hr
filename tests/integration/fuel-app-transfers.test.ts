@@ -41,6 +41,7 @@ async function input(
   return {
     fromDepotId: ctx.sourceId,
     toDepotId: ctx.truckDepotId,
+    litres: 300,
     meterBefore: 1000,
     meterAfter: 1300,
     photoPaths: [await photo(ctx.personId)],
@@ -116,6 +117,20 @@ describe("createAppTransfer", () => {
     expect(data).toEqual({ recorded_via: "app", created_by_person: ctx.personId, created_by: null });
   });
 
+  it("records a litres-only transfer with null meters", async () => {
+    const ctx = await setup({ truck: 0, source: 800 });
+    const { record, created } = await createAppTransfer(ctx.personId, await input(ctx, { litres: 123.456, meterBefore: null, meterAfter: null }));
+    expect(created).toBe(true);
+    expect(record).toMatchObject({ litres: 123.46, meterBefore: null, meterAfter: null });
+    expect(await balance(ctx, ctx.truckDepotId)).toBe(123.46);
+  });
+
+  it("accepts litres with consistent meters, rounded to two decimals", async () => {
+    const ctx = await setup({ truck: 0, source: 800 });
+    const { record } = await createAppTransfer(ctx.personId, await input(ctx, { litres: 0.3, meterBefore: 0.1, meterAfter: 0.4 }));
+    expect(record).toMatchObject({ litres: 0.3, meterBefore: 0.1, meterAfter: 0.4 });
+  });
+
   it("lets a keeper of several depots (and of a second keeper) transfer into any of them", async () => {
     const ctx = await setup({ truck: 0, source: 800 });
     const second = await ctx.make(0, 1000, { keepers: [ctx.personId, await seedPerson()] });
@@ -150,6 +165,9 @@ describe("createAppTransfer", () => {
 
     await reject({ meterBefore: 10, meterAfter: 10 }, "meter_not_increasing");
     await reject({ meterBefore: 10, meterAfter: 5 }, "meter_not_increasing");
+    await reject({ litres: 0, meterBefore: null, meterAfter: null }, "litres_not_positive");
+    await reject({ litres: -5, meterBefore: null, meterAfter: null }, "litres_not_positive");
+    await reject({ litres: 299 }, "litres_mismatch");
     await reject({ photoPaths: [] }, "photo_required");
     await reject({ photoPaths: await Promise.all([1, 2, 3, 4].map(() => photo(ctx.personId))) }, "too_many_photos");
     await reject({ photoPaths: [`app/${ctx.personId}/${crypto.randomUUID()}.jpg`] }, "photo_not_found");
@@ -162,7 +180,7 @@ describe("createAppTransfer", () => {
 
   it("rejects insufficient stock, a different fuel type and an inactive source", async () => {
     const ctx = await setup({ truck: 0, source: 100 });
-    await expect(createAppTransfer(ctx.personId, await input(ctx, { meterAfter: 1150 }))).rejects.toMatchObject({
+    await expect(createAppTransfer(ctx.personId, await input(ctx, { litres: 150, meterAfter: 1150 }))).rejects.toMatchObject({
       code: "FUEL_INSUFFICIENT",
     });
     const otherType = await ctx.make(500, 1000, { typeId: await seedFuelType() });
@@ -186,7 +204,7 @@ describe("createAppTransfer", () => {
     expect(await balance(ctx, ctx.truckDepotId)).toBe(300);
 
     // the retry is not re-judged, even when the stock would no longer allow it
-    await createAppTransfer(ctx.personId, await input(ctx, { meterAfter: 1500 }));
+    await createAppTransfer(ctx.personId, await input(ctx, { litres: 500, meterAfter: 1500 }));
     expect((await createAppTransfer(ctx.personId, body)).record.id).toBe(first.record.id);
   });
 
@@ -210,13 +228,14 @@ describe("createAppTransfer", () => {
 
   it("validates the body (400)", () => {
     const ok = {
-      from_depot_id: crypto.randomUUID(), to_depot_id: crypto.randomUUID(), meter_before: 1, meter_after: 2, photo_paths: ["x"],
+      from_depot_id: crypto.randomUUID(), to_depot_id: crypto.randomUUID(), litres: 1, meter_before: 1, meter_after: 2, photo_paths: ["x"],
       client_request_id: crypto.randomUUID(),
     };
     expect(parseCreateAppTransferBody({ ...ok, note: "  hi " }).note).toBe("hi");
     for (const bad of [
       null, [], { ...ok, from_depot_id: "nope" }, { ...ok, to_depot_id: undefined }, { ...ok, to_depot_id: "nope" }, { ...ok, client_request_id: 5 }, { ...ok, meter_before: "1" },
-      { ...ok, meter_after: -1 }, { ...ok, photo_paths: "x" }, { ...ok, photo_paths: [1] }, { ...ok, note: "x".repeat(501) },
+      { ...ok, meter_after: -1 }, { ...ok, litres: undefined }, { ...ok, litres: "5" }, { ...ok, litres: Infinity }, { ...ok, litres: 10_000_000 },
+      { ...ok, meter_before: undefined }, { ...ok, meter_after: null }, { ...ok, photo_paths: "x" }, { ...ok, photo_paths: [1] }, { ...ok, note: "x".repeat(501) },
     ]) {
       expect(() => parseCreateAppTransferBody(bad)).toThrow(expect.objectContaining({ code: "invalid_request", status: 400 }));
     }
@@ -227,8 +246,8 @@ describe("listAppTransfers", () => {
   it("lists only the caller's transfers with a month summary", async () => {
     const ctx = await setup({ truck: 0, source: 800 });
     const other = await setup({ truck: 0, source: 800 });
-    await createAppTransfer(ctx.personId, await input(ctx, { meterAfter: 1200 }));
-    await createAppTransfer(ctx.personId, await input(ctx, { meterAfter: 1100 }));
+    await createAppTransfer(ctx.personId, await input(ctx, { litres: 200, meterAfter: 1200 }));
+    await createAppTransfer(ctx.personId, await input(ctx, { litres: 100, meterAfter: 1100 }));
     await createAppTransfer(other.personId, await input(other));
 
     const month = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7);

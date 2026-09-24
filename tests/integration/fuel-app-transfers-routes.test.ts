@@ -48,6 +48,7 @@ const post = (token: string, body: unknown) =>
 const body = (ctx: Awaited<ReturnType<typeof setup>>, photoPaths: string[], overrides: Record<string, unknown> = {}) => ({
   from_depot_id: ctx.sourceId,
   to_depot_id: ctx.truckDepotId,
+  litres: 300,
   meter_before: 12480,
   meter_after: 12780,
   photo_paths: photoPaths,
@@ -175,6 +176,43 @@ describe("POST /fuel/transfers", () => {
     expect(mine.data[0].balanceLitres).toBe(1800);
   });
 
+  it("accepts litres only: 201 with null meters, then 200 on retry", async () => {
+    const ctx = await setup({ truck: 0, source: 3000 });
+    const payload = body(ctx, [await upload(ctx.token)], { litres: 250.5, meter_before: undefined, meter_after: undefined });
+    const first = await post(ctx.token, payload);
+    expect(first.status).toBe(201);
+    const created = await first.json();
+    console.log("LITRES_ONLY_RESPONSE " + JSON.stringify(created));
+    expect(created.data).toMatchObject({ litres: 250.5, meterBefore: null, meterAfter: null });
+    const retry = await post(ctx.token, payload);
+    expect(retry.status).toBe(200);
+    expect((await retry.json()).data.id).toBe(created.data.id);
+  });
+
+  it("accepts litres with consistent meters", async () => {
+    const ctx = await setup({ truck: 0, source: 3000 });
+    const response = await post(ctx.token, body(ctx, [await upload(ctx.token)]));
+    expect(response.status).toBe(201);
+    expect((await response.json()).data).toMatchObject({ litres: 300, meterBefore: 12480, meterAfter: 12780 });
+  });
+
+  it("returns 400 for one meter only, a missing or non-number litres, and the old meters-only body", async () => {
+    const ctx = await setup();
+    const photo = await upload(ctx.token);
+    for (const overrides of [
+      { meter_after: undefined },
+      { meter_before: undefined },
+      { litres: undefined },
+      { litres: "300" },
+      { litres: null },
+      { litres: undefined, meter_before: 12480, meter_after: 12780 },
+    ]) {
+      const response = await post(ctx.token, body(ctx, [photo], overrides));
+      expect(response.status, JSON.stringify(overrides)).toBe(400);
+      expect((await errorOf(response)).code).toBe("invalid_request");
+    }
+  });
+
   it("returns 403 not_depot_keeper for a destination the caller does not keep, even if they keep another depot", async () => {
     const ctx = await setup();
     const elsewhere = await ctx.make(0, 1000);
@@ -216,13 +254,15 @@ describe("POST /fuel/transfers", () => {
     const photo = await upload(ctx.token);
     const cases: Array<[Record<string, unknown>, string]> = [
       [{ meter_after: 12480 }, "meter_not_increasing"],
+      [{ litres: 0, meter_before: undefined, meter_after: undefined }, "litres_not_positive"],
+      [{ litres: 299 }, "litres_mismatch"],
       [{ photo_paths: [] }, "photo_required"],
       [{ photo_paths: [photo, await upload(ctx.token), await upload(ctx.token), await upload(ctx.token)] }, "too_many_photos"],
       [{ photo_paths: [`app/${ctx.personId}/${crypto.randomUUID()}.png`] }, "photo_not_found"],
       [{ from_depot_id: ctx.truckDepotId }, "same_depot"],
       [{ from_depot_id: await ctx.make(0, 100, { typeId: await seedFuelType() }) }, "FUEL_TYPE_MISMATCH"],
-      [{ meter_after: 12980 }, "FUEL_INSUFFICIENT"],
-      [{ from_depot_id: await ctx.make(900, 1000), meter_after: 13000 }, "FUEL_OVER_CAPACITY"],
+      [{ litres: 500, meter_after: 12980 }, "FUEL_INSUFFICIENT"],
+      [{ from_depot_id: await ctx.make(900, 1000), litres: 520, meter_after: 13000 }, "FUEL_OVER_CAPACITY"],
     ];
     for (const [overrides, code] of cases) {
       const response = await post(ctx.token, body(ctx, [photo], overrides));
@@ -247,7 +287,7 @@ describe("GET /fuel/transfers", () => {
     const ctx = await setup({ truck: 0, source: 5000 });
     const other = await setup();
     for (const after of [12680, 12780]) {
-      expect((await post(ctx.token, body(ctx, [await upload(ctx.token)], { meter_after: after }))).status).toBe(201);
+      expect((await post(ctx.token, body(ctx, [await upload(ctx.token)], { litres: after - 12480, meter_after: after }))).status).toBe(201);
     }
     expect((await post(other.token, body(other, [await upload(other.token)]))).status).toBe(201);
 
