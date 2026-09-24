@@ -26,10 +26,13 @@ describe("fuelErrorMessage", () => {
     ["FUEL_DEPOT_INACTIVE", { depot_name: "B" }, 'คลัง "B" ถูกปิดใช้งานแล้ว'],
     ["FUEL_VEHICLE_INACTIVE", {}, "รถคันนี้ถูกปลดระวางแล้ว"],
     ["FUEL_TYPE_INACTIVE", {}, "ชนิดน้ำมันนี้ถูกปิดใช้งานแล้ว"],
-    ["FUEL_TYPE_LOCKED", { depot_name: "B" }, 'เปลี่ยนชนิดน้ำมันของคลัง "B" ไม่ได้ เพราะมีรายการรับหรือจ่ายแล้ว'],
-    ["FUEL_DEPOT_HAS_RECORDS", { depot_name: "B" }, 'ลบคลัง "B" ไม่ได้ เพราะมีรายการรับหรือจ่ายแล้ว ให้ปิดใช้งานแทน'],
+    ["FUEL_TYPE_LOCKED", { depot_name: "B" }, 'เปลี่ยนชนิดน้ำมันของคลัง "B" ไม่ได้ เพราะมีรายการรับ จ่าย หรือย้ายแล้ว'],
+    ["FUEL_DEPOT_HAS_RECORDS", { depot_name: "B" }, 'ลบคลัง "B" ไม่ได้ เพราะมีรายการรับ จ่าย หรือย้ายแล้ว ให้ปิดใช้งานแทน'],
     ["FUEL_TYPE_IN_USE", {}, "ลบชนิดน้ำมันนี้ไม่ได้ เพราะมีคลังใช้อยู่"],
     ["FUEL_NOT_FOUND", {}, "ไม่พบรายการนี้"],
+    ["FUEL_SAME_DEPOT", {}, "คลังต้นทางและปลายทางต้องเป็นคนละคลัง"],
+    ["FUEL_TYPE_MISMATCH", {}, "ชนิดน้ำมันของสองคลังไม่ตรงกัน"],
+    ["FUEL_VEHICLE_ALREADY_LINKED", {}, "รถคันนี้ผูกกับคลังอื่นแล้ว"],
   ])("maps %s", (message, d, expected) => {
     expect(fuelErrorMessage({ message, details: detail(d) })).toBe(expected);
   });

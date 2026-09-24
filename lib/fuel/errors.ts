@@ -51,11 +51,17 @@ export function fuelErrorMessage(error: DbError): string {
     case "FUEL_TYPE_INACTIVE":
       return "ชนิดน้ำมันนี้ถูกปิดใช้งานแล้ว";
     case "FUEL_TYPE_LOCKED":
-      return `เปลี่ยนชนิดน้ำมันของคลัง "${depot}" ไม่ได้ เพราะมีรายการรับหรือจ่ายแล้ว`;
+      return `เปลี่ยนชนิดน้ำมันของคลัง "${depot}" ไม่ได้ เพราะมีรายการรับ จ่าย หรือย้ายแล้ว`;
     case "FUEL_DEPOT_HAS_RECORDS":
-      return `ลบคลัง "${depot}" ไม่ได้ เพราะมีรายการรับหรือจ่ายแล้ว ให้ปิดใช้งานแทน`;
+      return `ลบคลัง "${depot}" ไม่ได้ เพราะมีรายการรับ จ่าย หรือย้ายแล้ว ให้ปิดใช้งานแทน`;
     case "FUEL_TYPE_IN_USE":
       return "ลบชนิดน้ำมันนี้ไม่ได้ เพราะมีคลังใช้อยู่";
+    case "FUEL_SAME_DEPOT":
+      return "คลังต้นทางและปลายทางต้องเป็นคนละคลัง";
+    case "FUEL_TYPE_MISMATCH":
+      return "ชนิดน้ำมันของสองคลังไม่ตรงกัน";
+    case "FUEL_VEHICLE_ALREADY_LINKED":
+      return "รถคันนี้ผูกกับคลังอื่นแล้ว";
     case "FUEL_NOT_FOUND":
       return "ไม่พบรายการนี้";
   }
