@@ -119,6 +119,26 @@ export function ReceiptDialog({
           </div>
           {docWarning && <p className="text-sm text-amber-600 dark:text-amber-400">{docWarning}</p>}
 
+          {receipt?.recordedVia === "app" && (
+            <div className="flex flex-col gap-1 rounded-md border bg-muted/40 p-2 text-sm">
+              <p className="font-medium">บันทึกจากแอป</p>
+              {[receipt.attachmentPath, ...receipt.extraAttachmentPaths].some(Boolean) ? (
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {[receipt.attachmentPath, ...receipt.extraAttachmentPaths].map((path, i) =>
+                    path ? (
+                      <a key={i} className="underline" href={`/admin/fuel/attachment/receipt/${receipt.id}?n=${i + 1}`} target="_blank">
+                        เอกสาร {i + 1}
+                      </a>
+                    ) : null
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">ไม่มีเอกสารแนบ</p>
+              )}
+              <p className="text-xs text-muted-foreground">เอกสารเพิ่มเติมจากแอปจะถูกเก็บไว้เมื่อบันทึก</p>
+            </div>
+          )}
+
           <div className="flex flex-col gap-1">
             <Label htmlFor="attachment">
               ไฟล์ใบส่งของ/ใบกำกับภาษี {receipt?.attachmentPath ? "(มีไฟล์แล้ว — เลือกใหม่เพื่อแทนที่)" : "(ไม่บังคับ)"}

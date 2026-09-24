@@ -63,13 +63,13 @@ export function LedgerTable({
               )}
               {r.fileCount > 0 && (
                 <div className="mt-0.5 flex gap-2 text-xs">
-                  {r.kind === "receipt" ? (
+                  {r.kind === "receipt" && r.fileCount === 1 && r.recordedVia !== "app" ? (
                     <a className="underline" href={`/admin/fuel/attachment/receipt/${r.id}`} target="_blank">
                       ไฟล์
                     </a>
                   ) : (
                     Array.from({ length: Math.min(r.fileCount, 3) }, (_, i) => (
-                      <a key={i} className="underline" href={`/admin/fuel/attachment/${r.kind === "issue" ? "issue" : "transfer"}/${r.id}?n=${i + 1}`} target="_blank">
+                      <a key={i} className="underline" href={`/admin/fuel/attachment/${r.kind === "receipt" || r.kind === "issue" ? r.kind : "transfer"}/${r.id}?n=${i + 1}`} target="_blank">
                         รูป {i + 1}
                       </a>
                     ))
