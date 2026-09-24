@@ -25,9 +25,11 @@ export default async function VehicleHistoryPage({
   const fallback = defaultDayRange(bangkokDate(new Date()));
   const from = typeof sp.from === "string" && isYmd(sp.from) ? sp.from : fallback.from;
   const to = typeof sp.to === "string" && isYmd(sp.to) ? sp.to : fallback.to;
-  const vehicleId = typeof sp.vehicle === "string" ? sp.vehicle : "";
+  const requestedVehicle = typeof sp.vehicle === "string" ? sp.vehicle : "";
 
   const { vehicles } = await listIssueFormOptions(supabase);
+  // Only ids from the picker are honoured; anything else is treated as "no vehicle".
+  const vehicleId = vehicles.some((v) => v.id === requestedVehicle) ? requestedVehicle : "";
   const rows = vehicleId ? await listVehicleHistory(supabase, vehicleId, bangkokDayRange(from, to)) : [];
   const totalLitres = rows.reduce((sum, r) => sum + r.litres, 0);
   const totalDistance = rows.reduce((sum, r) => sum + (r.distance ?? 0), 0);

@@ -17,4 +17,14 @@ describe("toCsv", () => {
   it("renders null and undefined as empty cells", () => {
     expect(toCsv(["a", "b", "c"], [[null, undefined, 0]])).toBe(`${BOM}a,b,c\r\n,,0\r\n`);
   });
+
+  it("neutralises spreadsheet formulas in text cells", () => {
+    expect(toCsv(["v"], [["=HYPERLINK(\"x\")"], ["+1+1"], ["@SUM(A1)"], ["-cmd"], ["\tx"]])).toBe(
+      "\uFEFFv\r\n\"'=HYPERLINK(\"\"x\"\")\"\r\n'+1+1\r\n'@SUM(A1)\r\n'-cmd\r\n'\tx\r\n"
+    );
+  });
+
+  it("leaves real numbers alone, including negatives", () => {
+    expect(toCsv(["a", "b", "c"], [[-5, "-5.00", "1,234.50"]])).toBe('\uFEFFa,b,c\r\n-5,-5.00,"1,234.50"\r\n');
+  });
 });

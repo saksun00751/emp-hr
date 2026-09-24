@@ -5,6 +5,8 @@ import { monthlySummary, monthlySummaryCsv } from "@/lib/fuel/reports";
 import { PermissionDeniedError } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function csvResponse(body: string, filename: string) {
   return new Response(body, {
     headers: {
@@ -28,7 +30,7 @@ export async function GET(request: Request) {
     const depotId = url.searchParams.get("depot");
     const from = url.searchParams.get("from") ?? "";
     const to = url.searchParams.get("to") ?? "";
-    if (!depotId || !isYmd(from) || !isYmd(to)) return new Response("invalid range", { status: 400 });
+    if (!depotId || !UUID.test(depotId) || !isYmd(from) || !isYmd(to)) return new Response("invalid range", { status: 400 });
 
     const rows = await listLedger(supabase, { depotId, ...bangkokDayRange(from, to) });
     const body = toCsv(
