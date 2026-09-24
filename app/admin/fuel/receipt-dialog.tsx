@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { submitKeepingInput } from "./keep-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -52,7 +53,7 @@ export function ReceiptDialog({
         <DialogHeader>
           <DialogTitle>{receipt ? "แก้ไขรายการรับน้ำมัน" : "รับน้ำมันเข้าคลัง"}</DialogTitle>
         </DialogHeader>
-        <form action={action} className="flex flex-col gap-3">
+        <form onSubmit={submitKeepingInput(action)} className="flex flex-col gap-3">
           {receipt && <input type="hidden" name="id" value={receipt.id} />}
           {receipt?.attachmentPath && (
             <input type="hidden" name="existingAttachmentPath" value={receipt.attachmentPath} />

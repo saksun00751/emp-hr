@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { submitKeepingInput } from "../keep-form";
 import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export function DepotDialog({ depot, fuelTypes }: { depot?: FuelDepot; fuelTypes
         <DialogHeader>
           <DialogTitle>{depot ? `แก้ไขคลัง ${depot.name}` : "สร้างคลังใหม่"}</DialogTitle>
         </DialogHeader>
-        <form action={action} className="flex flex-col gap-3">
+        <form onSubmit={submitKeepingInput(action)} className="flex flex-col gap-3">
           {depot && <input type="hidden" name="id" value={depot.id} />}
           <input type="hidden" name="isActive" value={String(depot?.isActive ?? true)} />
           <div className="flex flex-col gap-1">

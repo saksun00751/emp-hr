@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { submitKeepingInput } from "./keep-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -72,7 +73,7 @@ export function IssueDialog({
         <DialogHeader>
           <DialogTitle>{issue ? "แก้ไขรายการจ่ายน้ำมัน" : "จ่ายน้ำมันเข้ารถ"}</DialogTitle>
         </DialogHeader>
-        <form action={action} className="flex flex-col gap-3">
+        <form onSubmit={submitKeepingInput(action)} className="flex flex-col gap-3">
           {issue && <input type="hidden" name="id" value={issue.id} />}
           {issue?.photoPath && <input type="hidden" name="existingPhotoPath" value={issue.photoPath} />}
 
