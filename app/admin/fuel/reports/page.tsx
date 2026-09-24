@@ -53,6 +53,8 @@ export default async function FuelReportsPage({
             <TableHead className="text-right">รับเข้า (ลิตร)</TableHead>
             <TableHead className="text-right">รับเข้า (บาท)</TableHead>
             <TableHead className="text-right">จ่ายออก (ลิตร)</TableHead>
+            <TableHead className="text-right">ย้ายเข้า (ลิตร)</TableHead>
+            <TableHead className="text-right">ย้ายออก (ลิตร)</TableHead>
             <TableHead className="text-right">คงเหลือปลายเดือน</TableHead>
           </TableRow>
         </TableHeader>
@@ -64,6 +66,8 @@ export default async function FuelReportsPage({
               <TableCell className="text-right tabular-nums">{fmtLitres(r.receivedLitres)}</TableCell>
               <TableCell className="text-right tabular-nums">{fmtBaht(r.receivedAmount)}</TableCell>
               <TableCell className="text-right tabular-nums">{fmtLitres(r.issuedLitres)}</TableCell>
+              <TableCell className="text-right tabular-nums">{fmtLitres(r.transferredInLitres)}</TableCell>
+              <TableCell className="text-right tabular-nums">{fmtLitres(r.transferredOutLitres)}</TableCell>
               <TableCell className="text-right tabular-nums">{fmtLitres(r.closingBalance)}</TableCell>
             </TableRow>
           ))}
@@ -74,6 +78,8 @@ export default async function FuelReportsPage({
             <TableCell className="text-right tabular-nums">{fmtLitres(sum((r) => r.receivedLitres))}</TableCell>
             <TableCell className="text-right tabular-nums">{fmtBaht(sum((r) => r.receivedAmount))}</TableCell>
             <TableCell className="text-right tabular-nums">{fmtLitres(sum((r) => r.issuedLitres))}</TableCell>
+            <TableCell className="text-right tabular-nums">{fmtLitres(sum((r) => r.transferredInLitres))}</TableCell>
+            <TableCell className="text-right tabular-nums">{fmtLitres(sum((r) => r.transferredOutLitres))}</TableCell>
             <TableCell className="text-right tabular-nums">{fmtLitres(sum((r) => r.closingBalance))}</TableCell>
           </TableRow>
         </TableFooter>
