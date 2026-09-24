@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Records a transfer into the caller's depot. 201 on create, 200 when `client_request_id` was already recorded. */
+/** Records a transfer into a depot the caller keeps (`to_depot_id`). 201 on create, 200 when `client_request_id` was already recorded. */
 export async function POST(request: Request) {
   try {
     const personId = await requireEmployeeApp(request);

@@ -3,26 +3,23 @@ import { getDepot, saveDepot } from "@/lib/fuel/depots";
 import { uploadFuelAppPhoto } from "@/lib/fuel/app-photos";
 import {
   createAppTransfer,
-  getKeeperContext,
   listAppTransfers,
   listTransferSources,
   parseCreateAppTransferBody,
   type CreateAppTransferInput,
 } from "@/lib/fuel/app-transfers";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
-import { ownerSession, seedFuelType, seedPerson, seedVehicle, unique } from "./fuel-helpers";
+import { ownerSession, seedFuelType, seedPerson, unique } from "./fuel-helpers";
 
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 const photo = (personId: string) => uploadFuelAppPhoto(personId, new File([PNG], "a.png", { type: "image/png" }));
 
-/** A keeper (person holding a vehicle that backs a depot) plus a source depot of the same fuel type. */
+/** A keeper (person listed on a depot) plus a source depot of the same fuel type. */
 async function setup(opts: { truck?: number; truckCapacity?: number; source?: number } = {}) {
   const { supabase } = await ownerSession();
   const fuelTypeId = await seedFuelType();
   const personId = await seedPerson();
-  const vehicleId = await seedVehicle();
-  await createServiceRoleSupabaseClient().from("vehicles").update({ assigned_employee_id: personId }).eq("id", vehicleId);
-  const make = (openingBalanceLitres: number, capacityLitres = 1000, extra: { vehicleId?: string; typeId?: string; isActive?: boolean } = {}) =>
+  const make = (openingBalanceLitres: number, capacityLitres = 1000, extra: { keepers?: string[]; typeId?: string; isActive?: boolean } = {}) =>
     saveDepot(supabase, {
       name: unique("คลัง"),
       fuelTypeId: extra.typeId ?? fuelTypeId,
@@ -30,19 +27,20 @@ async function setup(opts: { truck?: number; truckCapacity?: number; source?: nu
       lowStockLitres: 10,
       openingBalanceLitres,
       isActive: extra.isActive ?? true,
-      vehicleId: extra.vehicleId ?? null,
+      keeperPersonIds: extra.keepers ?? null,
     });
-  const truckDepotId = await make(opts.truck ?? 0, opts.truckCapacity ?? 1000, { vehicleId });
+  const truckDepotId = await make(opts.truck ?? 0, opts.truckCapacity ?? 1000, { keepers: [personId] });
   const sourceId = await make(opts.source ?? 800);
-  return { supabase, fuelTypeId, personId, vehicleId, truckDepotId, sourceId, make };
+  return { supabase, fuelTypeId, personId, truckDepotId, sourceId, make };
 }
 
 async function input(
-  ctx: { personId: string; sourceId: string },
+  ctx: { personId: string; sourceId: string; truckDepotId: string },
   overrides: Partial<CreateAppTransferInput> = {}
 ): Promise<CreateAppTransferInput> {
   return {
     fromDepotId: ctx.sourceId,
+    toDepotId: ctx.truckDepotId,
     meterBefore: 1000,
     meterAfter: 1300,
     photoPaths: [await photo(ctx.personId)],
@@ -55,32 +53,12 @@ async function input(
 const balance = async (ctx: { supabase: Awaited<ReturnType<typeof ownerSession>>["supabase"] }, id: string) =>
   (await getDepot(ctx.supabase, id))?.balanceLitres;
 
-describe("keeper context and sources", () => {
-  it("returns null for a non-keeper and the vehicle + depot for a keeper", async () => {
-    const ctx = await setup({ truck: 250 });
-    expect(await getKeeperContext(await seedPerson())).toBeNull();
-    const keeper = await getKeeperContext(ctx.personId);
-    expect(keeper?.vehicle).toMatchObject({ id: ctx.vehicleId });
-    expect(keeper?.vehicle.label).toBe(`${keeper?.vehicle.licensePlate} · Isuzu D-Max`);
-    expect(keeper?.depot).toMatchObject({ id: ctx.truckDepotId, capacityLitres: 1000, balanceLitres: 250, lowStockLitres: 10, isLow: false });
-  });
-
-  it("is not a keeper when the depot is inactive or the vehicle is handed over", async () => {
-    const ctx = await setup();
-    const admin = createServiceRoleSupabaseClient();
-    await admin.from("fuel_depots").update({ is_active: false }).eq("id", ctx.truckDepotId);
-    expect(await getKeeperContext(ctx.personId)).toBeNull();
-    await admin.from("fuel_depots").update({ is_active: true }).eq("id", ctx.truckDepotId);
-    expect(await getKeeperContext(ctx.personId)).not.toBeNull();
-    await admin.from("vehicles").update({ assigned_employee_id: null }).eq("id", ctx.vehicleId);
-    expect(await getKeeperContext(ctx.personId)).toBeNull();
-  });
-
-  it("lists sources of the same fuel type, active, excluding the keeper's own depot", async () => {
+describe("sources", () => {
+  it("lists sources of the same fuel type, active, excluding the destination", async () => {
     const ctx = await setup();
     const inactive = await ctx.make(10, 100, { isActive: false });
     const otherType = await ctx.make(10, 100, { typeId: await seedFuelType() });
-    const sources = await listTransferSources(ctx.personId);
+    const sources = await listTransferSources(ctx.personId, ctx.truckDepotId);
     const ids = sources.map((d) => d.id);
     expect(ids).toContain(ctx.sourceId);
     expect(ids).not.toContain(ctx.truckDepotId);
@@ -90,13 +68,33 @@ describe("keeper context and sources", () => {
     expect(JSON.stringify(sources)).not.toMatch(/price|amount|cost/i);
   });
 
-  it("refuses sources to a non-keeper with 403 not_depot_keeper", async () => {
-    await expect(listTransferSources(await seedPerson())).rejects.toMatchObject({ code: "not_depot_keeper", status: 403 });
+  it("refuses sources to a non-keeper, and for a depot the caller does not keep, with 403 not_depot_keeper", async () => {
+    const ctx = await setup();
+    await expect(listTransferSources(await seedPerson(), ctx.truckDepotId)).rejects.toMatchObject({ code: "not_depot_keeper", status: 403 });
+    // keeps another depot, but not this one
+    const other = await setup();
+    await expect(listTransferSources(other.personId, ctx.truckDepotId)).rejects.toMatchObject({ code: "not_depot_keeper", status: 403 });
+    await expect(listTransferSources(ctx.personId, crypto.randomUUID())).rejects.toMatchObject({ code: "not_depot_keeper", status: 403 });
+  });
+
+  it("stops being a keeper when the admin removes the person from the depot", async () => {
+    const ctx = await setup();
+    await saveDepot(ctx.supabase, {
+      id: ctx.truckDepotId, name: unique("คลัง"), fuelTypeId: ctx.fuelTypeId, capacityLitres: 1000, lowStockLitres: 0,
+      openingBalanceLitres: 0, isActive: true, keeperPersonIds: [],
+    });
+    await expect(listTransferSources(ctx.personId, ctx.truckDepotId)).rejects.toMatchObject({ code: "not_depot_keeper" });
+  });
+
+  it("refuses sources for an inactive kept depot with depot_inactive", async () => {
+    const ctx = await setup();
+    await createServiceRoleSupabaseClient().from("fuel_depots").update({ is_active: false }).eq("id", ctx.truckDepotId);
+    await expect(listTransferSources(ctx.personId, ctx.truckDepotId)).rejects.toMatchObject({ code: "depot_inactive", status: 422 });
   });
 });
 
 describe("createAppTransfer", () => {
-  it("moves stock into the keeper's depot and returns the record", async () => {
+  it("moves stock into a depot the caller keeps and returns the record", async () => {
     const ctx = await setup({ truck: 100, source: 800 });
     const { record, created } = await createAppTransfer(ctx.personId, await input(ctx, { note: "ทดสอบ" }));
     expect(created).toBe(true);
@@ -116,6 +114,24 @@ describe("createAppTransfer", () => {
 
     const { data } = await createServiceRoleSupabaseClient().from("fuel_transfers").select("recorded_via, created_by_person, created_by").eq("id", record.id).single();
     expect(data).toEqual({ recorded_via: "app", created_by_person: ctx.personId, created_by: null });
+  });
+
+  it("lets a keeper of several depots (and of a second keeper) transfer into any of them", async () => {
+    const ctx = await setup({ truck: 0, source: 800 });
+    const second = await ctx.make(0, 1000, { keepers: [ctx.personId, await seedPerson()] });
+    const { record } = await createAppTransfer(ctx.personId, await input(ctx, { toDepotId: second }));
+    expect(record.toDepotId).toBe(second);
+    expect(await balance(ctx, second)).toBe(300);
+  });
+
+  it("refuses a destination the caller does not keep, even when they keep another depot (403)", async () => {
+    const ctx = await setup({ truck: 0, source: 800 });
+    const notMine = await ctx.make(0);
+    await expect(createAppTransfer(ctx.personId, await input(ctx, { toDepotId: notMine }))).rejects.toMatchObject({
+      code: "not_depot_keeper",
+      status: 403,
+    });
+    expect(await balance(ctx, notMine)).toBe(0);
   });
 
   it("rejects a non-keeper before anything else (403)", async () => {
@@ -192,26 +208,14 @@ describe("createAppTransfer", () => {
     ).rejects.toMatchObject({ code: "duplicate_request", status: 422 });
   });
 
-  it("never reads the destination from the body", () => {
-    const parsed = parseCreateAppTransferBody({
-      from_depot_id: crypto.randomUUID(),
-      to_depot_id: crypto.randomUUID(),
-      meter_before: 1,
-      meter_after: 2,
-      photo_paths: [],
-      client_request_id: crypto.randomUUID(),
-    });
-    expect(parsed).not.toHaveProperty("toDepotId");
-  });
-
   it("validates the body (400)", () => {
     const ok = {
-      from_depot_id: crypto.randomUUID(), meter_before: 1, meter_after: 2, photo_paths: ["x"],
+      from_depot_id: crypto.randomUUID(), to_depot_id: crypto.randomUUID(), meter_before: 1, meter_after: 2, photo_paths: ["x"],
       client_request_id: crypto.randomUUID(),
     };
     expect(parseCreateAppTransferBody({ ...ok, note: "  hi " }).note).toBe("hi");
     for (const bad of [
-      null, [], { ...ok, from_depot_id: "nope" }, { ...ok, client_request_id: 5 }, { ...ok, meter_before: "1" },
+      null, [], { ...ok, from_depot_id: "nope" }, { ...ok, to_depot_id: undefined }, { ...ok, to_depot_id: "nope" }, { ...ok, client_request_id: 5 }, { ...ok, meter_before: "1" },
       { ...ok, meter_after: -1 }, { ...ok, photo_paths: "x" }, { ...ok, photo_paths: [1] }, { ...ok, note: "x".repeat(501) },
     ]) {
       expect(() => parseCreateAppTransferBody(bad)).toThrow(expect.objectContaining({ code: "invalid_request", status: 400 }));

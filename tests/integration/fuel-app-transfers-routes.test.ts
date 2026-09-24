@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { GET as vehicleDepotRoute } from "@/app/api/employee-app/fuel/vehicle-depot/route";
+import { GET as myDepotsRoute } from "@/app/api/employee-app/fuel/my-depots/route";
 import { GET as sourcesRoute } from "@/app/api/employee-app/fuel/transfer-sources/route";
 import { GET as historyRoute, POST as transfersRoute } from "@/app/api/employee-app/fuel/transfers/route";
 import { POST as photosRoute } from "@/app/api/employee-app/fuel/photos/route";
 import { signEmployeeAppAccessToken } from "@/lib/employee-app-auth";
-import { saveDepot } from "@/lib/fuel/depots";
-import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
-import { ownerSession, seedFuelType, seedPerson, seedVehicle, unique } from "./fuel-helpers";
+import { saveDepot, setDepotActive } from "@/lib/fuel/depots";
+import { ownerSession, seedFuelType, seedPerson, unique } from "./fuel-helpers";
 
 /** HTTP contract of the transfer routes under app/api/employee-app/fuel/*. Rules are covered in fuel-app-transfers.test.ts. */
 const BASE = "http://localhost/api/employee-app/fuel";
@@ -19,9 +18,7 @@ async function setup(opts: { truck?: number; truckCapacity?: number; source?: nu
   const { supabase } = await ownerSession();
   const fuelTypeId = await seedFuelType();
   const personId = await seedPerson();
-  const vehicleId = await seedVehicle();
-  await createServiceRoleSupabaseClient().from("vehicles").update({ assigned_employee_id: personId }).eq("id", vehicleId);
-  const make = (openingBalanceLitres: number, capacityLitres: number, extra: { vehicleId?: string; typeId?: string } = {}) =>
+  const make = (openingBalanceLitres: number, capacityLitres: number, extra: { keepers?: string[]; typeId?: string } = {}) =>
     saveDepot(supabase, {
       name: unique("คลัง"),
       fuelTypeId: extra.typeId ?? fuelTypeId,
@@ -29,11 +26,11 @@ async function setup(opts: { truck?: number; truckCapacity?: number; source?: nu
       lowStockLitres: 500,
       openingBalanceLitres,
       isActive: true,
-      vehicleId: extra.vehicleId ?? null,
+      keeperPersonIds: extra.keepers ?? null,
     });
-  const truckDepotId = await make(opts.truck ?? 1500, opts.truckCapacity ?? 6000, { vehicleId });
+  const truckDepotId = await make(opts.truck ?? 1500, opts.truckCapacity ?? 6000, { keepers: [personId] });
   const sourceId = await make(opts.source ?? 3000, 10000);
-  return { supabase, personId, vehicleId, truckDepotId, sourceId, make, token: await signEmployeeAppAccessToken(personId) };
+  return { supabase, personId, truckDepotId, sourceId, make, token: await signEmployeeAppAccessToken(personId) };
 }
 
 async function upload(token: string): Promise<string> {
@@ -50,6 +47,7 @@ const post = (token: string, body: unknown) =>
 
 const body = (ctx: Awaited<ReturnType<typeof setup>>, photoPaths: string[], overrides: Record<string, unknown> = {}) => ({
   from_depot_id: ctx.sourceId,
+  to_depot_id: ctx.truckDepotId,
   meter_before: 12480,
   meter_after: 12780,
   photo_paths: photoPaths,
@@ -63,7 +61,7 @@ const errorOf = async (response: Response) => (await response.json()).error;
 describe("transfer routes: auth", () => {
   it("returns 401 without a token", async () => {
     for (const call of [
-      () => vehicleDepotRoute(new Request(`${BASE}/vehicle-depot`)),
+      () => myDepotsRoute(new Request(`${BASE}/my-depots`)),
       () => sourcesRoute(new Request(`${BASE}/transfer-sources`)),
       () => historyRoute(new Request(`${BASE}/transfers`)),
       () => transfersRoute(new Request(`${BASE}/transfers`, { method: "POST", body: "{}" })),
@@ -75,47 +73,62 @@ describe("transfer routes: auth", () => {
   });
 });
 
-describe("GET /fuel/vehicle-depot", () => {
-  it("returns data: null for a non-keeper", async () => {
+describe("GET /fuel/my-depots", () => {
+  it("returns an empty array for a non-keeper", async () => {
     const token = await signEmployeeAppAccessToken(await seedPerson());
-    const response = await vehicleDepotRoute(authed(`${BASE}/vehicle-depot`, token));
+    const response = await myDepotsRoute(authed(`${BASE}/my-depots`, token));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ data: null });
+    expect(await response.json()).toEqual({ data: [] });
   });
 
-  it("returns the vehicle and depot for a keeper", async () => {
+  it("returns the active depots the caller keeps, sorted by name, and no others", async () => {
     const ctx = await setup({ truck: 1500 });
-    const response = await vehicleDepotRoute(authed(`${BASE}/vehicle-depot`, ctx.token));
+    const second = await ctx.make(10, 100, { keepers: [ctx.personId] });
+    const inactive = await ctx.make(10, 100, { keepers: [ctx.personId] });
+    await setDepotActive(ctx.supabase, inactive, false);
+    const response = await myDepotsRoute(authed(`${BASE}/my-depots`, ctx.token));
     expect(response.status).toBe(200);
     const json = await response.json();
-    expect(json).toEqual({
-      data: {
-        vehicle: { id: ctx.vehicleId, licensePlate: expect.any(String), label: expect.stringMatching(/ · Isuzu D-Max$/) },
-        depot: {
-          id: ctx.truckDepotId,
-          name: expect.any(String),
-          fuelTypeName: expect.any(String),
-          capacityLitres: 6000,
-          balanceLitres: 1500,
-          lowStockLitres: 500,
-          isLow: false,
-        },
-      },
+    expect(json.data.map((d: { id: string }) => d.id).sort()).toEqual([ctx.truckDepotId, second].sort());
+    const names = json.data.map((d: { name: string }) => d.name);
+    expect(names).toEqual([...names].sort());
+    expect(json.data.find((d: { id: string }) => d.id === ctx.truckDepotId)).toEqual({
+      id: ctx.truckDepotId,
+      name: expect.any(String),
+      fuelTypeName: expect.any(String),
+      capacityLitres: 6000,
+      balanceLitres: 1500,
+      lowStockLitres: 500,
+      isLow: false,
     });
   });
 });
 
 describe("GET /fuel/transfer-sources", () => {
-  it("returns 403 not_depot_keeper for a non-keeper", async () => {
+  const url = (depotId: string) => `${BASE}/transfer-sources?depot_id=${depotId}`;
+
+  it("returns 403 not_depot_keeper for a non-keeper and for a depot the caller does not keep", async () => {
+    const ctx = await setup();
     const token = await signEmployeeAppAccessToken(await seedPerson());
-    const response = await sourcesRoute(authed(`${BASE}/transfer-sources`, token));
-    expect(response.status).toBe(403);
-    expect(await errorOf(response)).toEqual({ code: "not_depot_keeper", message: "คุณไม่ได้ถือรถที่เป็นคลังน้ำมัน" });
+    for (const t of [token, (await setup()).token]) {
+      const response = await sourcesRoute(authed(url(ctx.truckDepotId), t));
+      expect(response.status).toBe(403);
+      expect(await errorOf(response)).toEqual({ code: "not_depot_keeper", message: "คุณไม่ได้เป็นผู้ดูแลคลังนี้" });
+    }
   });
 
-  it("returns same-type depots without the keeper's own", async () => {
+  it("returns 400 without a valid depot_id", async () => {
     const ctx = await setup();
-    const response = await sourcesRoute(authed(`${BASE}/transfer-sources`, ctx.token));
+    for (const path of [`${BASE}/transfer-sources`, url("nope")]) {
+      const response = await sourcesRoute(authed(path, ctx.token));
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).code).toBe("invalid_request");
+    }
+  });
+
+  it("returns same-type depots without the destination", async () => {
+    const ctx = await setup();
+    const response = await sourcesRoute(authed(url(ctx.truckDepotId), ctx.token));
     expect(response.status).toBe(200);
     const json = await response.json();
     const ids = json.data.map((d: { id: string }) => d.id);
@@ -158,16 +171,25 @@ describe("POST /fuel/transfers", () => {
     expect(retry.status).toBe(200);
     expect((await retry.json()).data.id).toBe(created.data.id);
 
-    const vehicleDepot = await (await vehicleDepotRoute(authed(`${BASE}/vehicle-depot`, ctx.token))).json();
-    expect(vehicleDepot.data.depot.balanceLitres).toBe(1800);
+    const mine = await (await myDepotsRoute(authed(`${BASE}/my-depots`, ctx.token))).json();
+    expect(mine.data[0].balanceLitres).toBe(1800);
   });
 
-  it("ignores a to_depot_id in the body", async () => {
+  it("returns 403 not_depot_keeper for a destination the caller does not keep, even if they keep another depot", async () => {
     const ctx = await setup();
     const elsewhere = await ctx.make(0, 1000);
     const response = await post(ctx.token, body(ctx, [await upload(ctx.token)], { to_depot_id: elsewhere }));
-    expect(response.status).toBe(201);
-    expect((await response.json()).data.toDepotId).toBe(ctx.truckDepotId);
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("not_depot_keeper");
+  });
+
+  it("returns 400 when to_depot_id is missing", async () => {
+    const ctx = await setup();
+    const { to_depot_id: _omitted, ...rest } = body(ctx, [await upload(ctx.token)]);
+    void _omitted;
+    const response = await post(ctx.token, rest);
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("invalid_request");
   });
 
   it("returns 403 not_depot_keeper for a non-keeper", async () => {

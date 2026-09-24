@@ -67,8 +67,10 @@ const MAX_PHOTOS = 3;
 // ---------------------------------------------------------------------------
 // Pickers
 // ---------------------------------------------------------------------------
-/** Active depots. `fuelTypeId` / `excludeId` narrow the list (transfer sources). */
-export async function listAppDepots(options: { fuelTypeId?: string; excludeId?: string } = {}): Promise<AppDepot[]> {
+/** Active depots. `fuelTypeId` / `excludeId` narrow the list (transfer sources), `keeperPersonId` keeps only that employee's depots. */
+export async function listAppDepots(
+  options: { fuelTypeId?: string; excludeId?: string; keeperPersonId?: string } = {}
+): Promise<AppDepot[]> {
   const admin = serviceRole();
   let query = admin
     .from("fuel_depots")
@@ -77,6 +79,7 @@ export async function listAppDepots(options: { fuelTypeId?: string; excludeId?: 
     .order("name");
   if (options.fuelTypeId) query = query.eq("fuel_type_id", options.fuelTypeId);
   if (options.excludeId) query = query.neq("id", options.excludeId);
+  if (options.keeperPersonId) query = query.contains("keeper_person_ids", [options.keeperPersonId]);
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   const depots = (data ?? []) as unknown as Array<{
