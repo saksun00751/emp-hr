@@ -14,6 +14,8 @@ import { LedgerTable } from "../../ledger-table";
 import { fuelPageContext, NoAccess } from "../../page-context";
 import { NewRecordButtons } from "../../record-buttons";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const metadata = { title: "รายละเอียดคลัง" };
 
 export default async function DepotPage({
@@ -27,6 +29,7 @@ export default async function DepotPage({
   if (!stockRead) return <NoAccess title="รายละเอียดคลัง" need="fuel_stock:read" />;
 
   const { id } = await params;
+  if (!UUID_RE.test(id)) notFound();
   const sp = await searchParams;
   const fallback = defaultDayRange(bangkokDate(new Date()));
   const from = typeof sp.from === "string" && isYmd(sp.from) ? sp.from : fallback.from;

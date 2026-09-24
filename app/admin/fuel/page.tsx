@@ -47,8 +47,9 @@ export default async function FuelOverviewPage() {
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {depots.map((d) => (
               <li key={d.id}>
-                <Link href={`/admin/fuel/depots/${d.id}`}>
-                  <Card className="transition hover:border-primary">
+                {(() => {
+                  const card = (
+                  <Card className={stockRead ? "transition hover:border-primary" : undefined}>
                     <CardHeader className="flex flex-row items-start justify-between gap-2">
                       <div>
                         <CardTitle>{d.name}</CardTitle>
@@ -61,10 +62,12 @@ export default async function FuelOverviewPage() {
                         {fmtLitres(d.balanceLitres)}
                         <span className="text-sm font-normal text-muted-foreground"> / {fmtLitres(d.capacityLitres)} ลิตร</span>
                       </p>
-                      <Progress value={Math.min(100, (d.balanceLitres / d.capacityLitres) * 100)} />
+                      <Progress value={Math.max(0, Math.min(100, (d.balanceLitres / d.capacityLitres) * 100))} />
                     </CardContent>
                   </Card>
-                </Link>
+                  );
+                  return stockRead ? <Link href={`/admin/fuel/depots/${d.id}`}>{card}</Link> : card;
+                })()}
               </li>
             ))}
           </ul>

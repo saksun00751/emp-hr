@@ -12,6 +12,13 @@ import { checkDocumentNoAction, saveReceiptAction, type FuelActionState } from "
 import { useFuelForm } from "./form-options-context";
 import { fmtBaht, fmtLitres, nowLocalInput, toLocalInput } from "./format";
 
+async function saveReceiptWithToast(prev: FuelActionState, formData: FormData): Promise<FuelActionState> {
+  const result = await saveReceiptAction(prev, formData);
+  // Toast here, not in an effect: the revalidation may unmount this dialog first.
+  if (result.notice) toast.success(result.notice);
+  return result;
+}
+
 export function ReceiptDialog({
   open,
   onOpenChange,
@@ -24,14 +31,13 @@ export function ReceiptDialog({
   defaultDepotId?: string;
 }) {
   const { options } = useFuelForm();
-  const [state, action, pending] = useActionState<FuelActionState, FormData>(saveReceiptAction, {});
+  const [state, action, pending] = useActionState<FuelActionState, FormData>(saveReceiptWithToast, {});
   const [litres, setLitres] = useState(receipt ? String(receipt.litres) : "");
   const [unitPrice, setUnitPrice] = useState(receipt ? String(receipt.unitPrice) : "");
   const [docWarning, setDocWarning] = useState<string | null>(null);
 
   useEffect(() => {
     if (state.notice) {
-      toast.success(state.notice);
       queueMicrotask(() => onOpenChange(false));
     }
   }, [state, onOpenChange]);

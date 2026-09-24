@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useCallback, useEffect, useState } from "react";
 import { Fuel, PackagePlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,12 +12,22 @@ import { useFuelForm } from "./form-options-context";
 import { IssueDialog } from "./issue-dialog";
 import { ReceiptDialog } from "./receipt-dialog";
 
+async function deleteWithToast(prev: FuelActionState, formData: FormData): Promise<FuelActionState> {
+  const result = await deleteRecordAction(prev, formData);
+  // Toast here, not in an effect: the revalidation unmounts the row before effects run.
+  if (result.notice) toast.success(result.notice);
+  else if (result.error) toast.error(result.error);
+  return result;
+}
+
 export function NewRecordButtons({ defaultDepotId }: { defaultDepotId?: string }) {
   const { can } = useFuelForm();
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [issueOpen, setIssueOpen] = useState(false);
   // Remount the dialog each time it opens so the form starts clean.
   const [key, setKey] = useState(0);
+  const closeReceipt = useCallback((o: boolean) => setReceiptOpen(o), []);
+  const closeIssue = useCallback((o: boolean) => setIssueOpen(o), []);
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -31,8 +41,8 @@ export function NewRecordButtons({ defaultDepotId }: { defaultDepotId?: string }
           <Fuel /> จ่ายน้ำมัน
         </Button>
       )}
-      {receiptOpen && <ReceiptDialog key={`r${key}`} open onOpenChange={setReceiptOpen} defaultDepotId={defaultDepotId} />}
-      {issueOpen && <IssueDialog key={`i${key}`} open onOpenChange={setIssueOpen} defaultDepotId={defaultDepotId} />}
+      {receiptOpen && <ReceiptDialog key={`r${key}`} open onOpenChange={closeReceipt} defaultDepotId={defaultDepotId} />}
+      {issueOpen && <IssueDialog key={`i${key}`} open onOpenChange={closeIssue} defaultDepotId={defaultDepotId} />}
     </div>
   );
 }
@@ -43,16 +53,15 @@ export function RecordRowActions({ kind, id }: { kind: "receipt" | "issue"; id: 
   const canDelete = kind === "receipt" ? can.receiptDelete : can.issueDelete;
   const [record, setRecord] = useState<{ receipt?: FuelReceipt; issue?: FuelIssue } | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [state, action, pending] = useActionState<FuelActionState, FormData>(deleteRecordAction, {});
+  const [state, action, pending] = useActionState<FuelActionState, FormData>(deleteWithToast, {});
 
   useEffect(() => {
-    if (state.notice) {
-      toast.success(state.notice);
-      queueMicrotask(() => setConfirming(false));
-    } else if (state.error) {
-      toast.error(state.error);
-    }
+    if (state.notice) queueMicrotask(() => setConfirming(false));
   }, [state]);
+
+  const closeEdit = useCallback((o: boolean) => {
+    if (!o) setRecord(null);
+  }, []);
 
   async function openEdit() {
     const result = await loadRecordAction(kind, id);
@@ -75,8 +84,8 @@ export function RecordRowActions({ kind, id }: { kind: "receipt" | "issue"; id: 
         </Button>
       )}
 
-      {record?.receipt && <ReceiptDialog open receipt={record.receipt} onOpenChange={(o) => !o && setRecord(null)} />}
-      {record?.issue && <IssueDialog open issue={record.issue} onOpenChange={(o) => !o && setRecord(null)} />}
+      {record?.receipt && <ReceiptDialog open receipt={record.receipt} onOpenChange={closeEdit} />}
+      {record?.issue && <IssueDialog open issue={record.issue} onOpenChange={closeEdit} />}
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent className="sm:max-w-sm">

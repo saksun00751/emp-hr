@@ -12,6 +12,13 @@ import { lastOdometerAction, saveIssueAction, type FuelActionState } from "./act
 import { useFuelForm } from "./form-options-context";
 import { fmtLitres, nowLocalInput, toLocalInput } from "./format";
 
+async function saveIssueWithToast(prev: FuelActionState, formData: FormData): Promise<FuelActionState> {
+  const result = await saveIssueAction(prev, formData);
+  // Toast here, not in an effect: the revalidation may unmount this dialog first.
+  if (result.notice) toast.success(result.notice);
+  return result;
+}
+
 export function IssueDialog({
   open,
   onOpenChange,
@@ -24,14 +31,13 @@ export function IssueDialog({
   defaultDepotId?: string;
 }) {
   const { options } = useFuelForm();
-  const [state, action, pending] = useActionState<FuelActionState, FormData>(saveIssueAction, {});
+  const [state, action, pending] = useActionState<FuelActionState, FormData>(saveIssueWithToast, {});
   const [vehicleId, setVehicleId] = useState(issue?.vehicleId ?? "");
   const [employeeId, setEmployeeId] = useState(issue?.employeeId ?? "");
-  const [lastOdometer, setLastOdometer] = useState<number | null>(null);
+  const [lastOdometer, setLastOdometer] = useState<{ vehicleId: string; value: number | null } | null>(null);
 
   useEffect(() => {
     if (state.notice) {
-      toast.success(state.notice);
       queueMicrotask(() => onOpenChange(false));
     }
   }, [state, onOpenChange]);
@@ -40,12 +46,15 @@ export function IssueDialog({
     if (!vehicleId) return;
     let cancelled = false;
     lastOdometerAction(vehicleId, issue?.id ?? null).then((value) => {
-      if (!cancelled) setLastOdometer(value);
+      if (!cancelled) setLastOdometer({ vehicleId, value });
     });
     return () => {
       cancelled = true;
     };
   }, [vehicleId, issue?.id]);
+
+  // Only show a value fetched for the currently selected vehicle.
+  const shownOdometer = lastOdometer?.vehicleId === vehicleId ? lastOdometer.value : null;
 
   function chooseVehicle(id: string) {
     setVehicleId(id);
@@ -54,6 +63,7 @@ export function IssueDialog({
   }
 
   const editingInactiveDepot = issue && !options.depots.some((d) => d.id === issue.depotId);
+  const editingUnknownEmployee = issue && !options.employees.some((p) => p.id === issue.employeeId);
   const editingRetiredVehicle = issue && !options.vehicles.some((v) => v.id === issue.vehicleId);
 
   return (
@@ -102,6 +112,7 @@ export function IssueDialog({
                 <NativeSelectOption value="" disabled>
                   เลือกพนักงาน
                 </NativeSelectOption>
+                {editingUnknownEmployee && <NativeSelectOption value={issue.employeeId}>พนักงานเดิม</NativeSelectOption>}
                 {options.employees.map((p) => (
                   <NativeSelectOption key={p.id} value={p.id}>
                     {p.name}
@@ -133,7 +144,7 @@ export function IssueDialog({
             <Input id="odometer" name="odometer" inputMode="decimal" defaultValue={issue?.odometer ?? ""} />
             {vehicleId && (
               <p className="text-xs text-muted-foreground">
-                ครั้งก่อน: {lastOdometer === null ? "ยังไม่มีข้อมูล" : lastOdometer.toLocaleString("en-US")}
+                ครั้งก่อน: {shownOdometer === null ? "ยังไม่มีข้อมูล" : shownOdometer.toLocaleString("en-US")}
               </p>
             )}
           </div>
