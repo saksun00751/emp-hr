@@ -12,3 +12,5 @@ We now store only the business records — Fuel Depots (with an opening balance)
 - Writes use the service-role client, so `auth.uid()` is null inside the functions; the actor is passed as `p_actor` and exposed to the audit trigger through the transaction-local setting `fuel.actor_id`.
 
 ADR-0011 supersedes this ADR's assumption that Fuel Issues are recorded by back-office staff only: Employees now record them through the Employee App.
+
+ADR-0012 supersedes this ADR's rule that there are no transfers between depots: fuel can now move between depots of the same fuel type, and the derived balance also counts transfers in and out.
