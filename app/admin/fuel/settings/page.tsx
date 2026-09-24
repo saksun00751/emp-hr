@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { listDepots } from "@/lib/fuel/depots";
+import { listDepots, listKeeperCandidates } from "@/lib/fuel/depots";
 import { listFuelTypes } from "@/lib/fuel/fuel-types";
 import { fmtLitres } from "../format";
 import { FuelNav } from "../fuel-nav";
@@ -19,9 +19,10 @@ export default async function FuelSettingsPage() {
   const canUpdate = can.receiptUpdate;
   const canDelete = can.receiptDelete;
 
-  const [depots, allTypes] = await Promise.all([
+  const [depots, allTypes, keeperCandidates] = await Promise.all([
     listDepots(supabase, { includeInactive: true }),
     listFuelTypes(supabase, { includeInactive: true }),
+    canCreate || canUpdate ? listKeeperCandidates(supabase) : Promise.resolve([]),
   ]);
   const activeTypes = allTypes.filter((t) => t.isActive);
 
@@ -32,7 +33,7 @@ export default async function FuelSettingsPage() {
           <p className="admin-eyebrow">คลังน้ำมัน</p>
           <h1 className="text-3xl font-semibold tracking-tight">ตั้งค่า</h1>
         </div>
-        {canCreate && <DepotDialog fuelTypes={activeTypes} />}
+        {canCreate && <DepotDialog fuelTypes={activeTypes} keeperCandidates={keeperCandidates} />}
       </div>
       <FuelNav active="/admin/fuel/settings" />
 
@@ -43,6 +44,7 @@ export default async function FuelSettingsPage() {
             <TableRow>
               <TableHead>ชื่อ</TableHead>
               <TableHead>ชนิด</TableHead>
+              <TableHead>ผู้ดูแล</TableHead>
               <TableHead className="text-right">ความจุ</TableHead>
               <TableHead className="text-right">จุดเตือน</TableHead>
               <TableHead className="text-right">ยอดยกมา</TableHead>
@@ -56,6 +58,7 @@ export default async function FuelSettingsPage() {
               <TableRow key={d.id}>
                 <TableCell>{d.name}</TableCell>
                 <TableCell>{d.fuelTypeName}</TableCell>
+                <TableCell>{d.keeperNames.filter(Boolean).join(", ") || "-"}</TableCell>
                 <TableCell className="text-right tabular-nums">{fmtLitres(d.capacityLitres)}</TableCell>
                 <TableCell className="text-right tabular-nums">{fmtLitres(d.lowStockLitres)}</TableCell>
                 <TableCell className="text-right tabular-nums">{fmtLitres(d.openingBalanceLitres)}</TableCell>
@@ -63,7 +66,7 @@ export default async function FuelSettingsPage() {
                 <TableCell>{d.isActive ? <Badge variant="secondary">ใช้งาน</Badge> : <Badge variant="outline">ปิดใช้งาน</Badge>}</TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
-                    {canUpdate && <DepotDialog depot={d} fuelTypes={activeTypes} />}
+                    {canUpdate && <DepotDialog depot={d} fuelTypes={activeTypes} keeperCandidates={keeperCandidates} />}
                     {canUpdate && <DepotActiveToggle id={d.id} isActive={d.isActive} />}
                     {canDelete && d.receivedLitres + d.issuedLitres + d.transferredInLitres + d.transferredOutLitres === 0 && <DepotDeleteButton id={d.id} />}
                   </div>

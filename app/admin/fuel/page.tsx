@@ -56,6 +56,9 @@ export default async function FuelOverviewPage() {
                         <p className="text-sm text-muted-foreground">
                           {d.fuelTypeName}
                         </p>
+                        {d.keeperNames.some(Boolean) && (
+                          <p className="text-xs text-muted-foreground">ผู้ดูแล: {d.keeperNames.filter(Boolean).join(", ")}</p>
+                        )}
                       </div>
                       {d.isLow && <Badge variant="destructive">ใกล้หมด</Badge>}
                     </CardHeader>

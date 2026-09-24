@@ -193,6 +193,8 @@ export async function saveDepotAction(_prev: FuelActionState, formData: FormData
       lowStockLitres: num(formData, "lowStockLitres"),
       openingBalanceLitres: num(formData, "openingBalanceLitres"),
       isActive: formData.get("isActive") !== "false",
+      // Always send the array: an empty selection means "clear all keepers".
+      keeperPersonIds: formData.getAll("keeperPersonIds").filter((v): v is string => typeof v === "string" && v !== ""),
     });
     return done(id ? "แก้ไขคลังแล้ว" : "สร้างคลังแล้ว");
   } catch (err) {
