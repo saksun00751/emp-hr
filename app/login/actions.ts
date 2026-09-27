@@ -40,7 +40,14 @@ export async function loginAction(
   try {
     await signInWithUsername(username, password, supabase);
     profile = await getCurrentProfile(supabase);
-  } catch {
+  } catch (error) {
+    // Keep the browser response deliberately generic, but retain enough
+    // server-side context to diagnose deployment and upstream Auth failures.
+    // Never log the submitted username or password.
+    console.error("Back-office login failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      message: error instanceof Error ? error.message : "Unknown login error",
+    });
     return { error: GENERIC_LOGIN_ERROR };
   }
 
