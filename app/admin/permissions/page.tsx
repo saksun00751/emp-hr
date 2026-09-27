@@ -1,38 +1,22 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, KeyRound, Layers3, ShieldCheck } from "lucide-react";
 import { getCurrentProfile } from "@/lib/auth";
 import { listAdmins } from "@/lib/admins";
-import {
-  ACTIONS,
-  RESOURCES,
-  hasPermission,
-  listPermissionMatrix,
-} from "@/lib/permissions";
+import { ACTIONS, listPermissionPresetGrants, listPermissionPresets } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
-import { PermissionCell } from "./permission-cell";
+import { Badge } from "@/components/ui/badge";
+import { ACTIVE_RESOURCES } from "./permission-labels";
+import { CreatePresetForm } from "./create-preset-form";
 
 export const metadata = {
-  title: "Permission matrix - Emp-HR",
-};
-
-const RESOURCE_LABELS: Record<(typeof RESOURCES)[number], string> = {
-  employees: "Employees",
-  website_content: "Website Content (legacy)",
-  company_settings: "Company Settings",
-  departments: "Departments",
-};
-const ACTIVE_RESOURCES = RESOURCES.filter((resource) => resource !== "website_content");
-
-const ACTION_LABELS: Record<(typeof ACTIONS)[number], string> = {
-  create: "Create",
-  read: "Read",
-  update: "Update",
-  delete: "Delete",
+  title: "สิทธิ์การเข้าถึง",
 };
 
 /**
- * Ticket 05: Owner-only Permission Matrix UI. Rows are Admins (reused from
- * ticket 04's `listAdmins`), columns are every resource x action pair,
- * each cell a toggle that persists immediately (see `PermissionCell`).
+ * Owner-only Admin directory for permission management. The matrix for a
+ * single Admin lives at `/admin/permissions/[adminId]`, keeping this page
+ * scannable as the number of modules grows.
  *
  * Per ADR-0003's sibling decision (CONTEXT.md's Permission Matrix
  * definition), this is Owner-exclusive: the redirect below is a UX
@@ -58,84 +42,87 @@ export default async function PermissionsPage() {
     redirect("/admin");
   }
 
-  const [admins, grants] = await Promise.all([
+  const [admins, presets, presetGrants] = await Promise.all([
     listAdmins(supabase),
-    listPermissionMatrix(supabase),
+    listPermissionPresets(supabase),
+    listPermissionPresetGrants(supabase),
   ]);
 
   return (
-    <div className="flex flex-1 flex-col gap-7 px-5 py-7 lg:px-8 lg:py-9">
-      <div className="flex flex-col gap-2 border-b border-slate-200 pb-6 dark:border-slate-800">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600 dark:text-blue-400">Governance</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Permission matrix</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Grant or revoke access for each administrator. Changes save immediately.
-        </p>
+    <div className="admin-page">
+      <div className="admin-page-header">
+        <div><p className="admin-eyebrow">การกำกับดูแล</p>
+          <h1 className="text-3xl font-semibold tracking-tight">สิทธิ์การเข้าถึง</h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          สร้างชุดสิทธิ์ตามหน้าที่ แล้วกำหนดให้ผู้ดูแลระบบแต่ละคน
+        </p></div>
+        <CreatePresetForm />
       </div>
 
+      <section>
+        <div className="mb-3"><h2 className="font-semibold">ชุดสิทธิ์</h2><p className="mt-1 text-xs text-muted-foreground">แก้ไขครั้งเดียว มีผลกับผู้ดูแลระบบทุกคนที่ใช้ชุดนี้</p></div>
+        <div className="admin-panel divide-y divide-border overflow-hidden">
+          {presets.map((preset) => {
+            const enabled = presetGrants.filter((grant) => grant.preset_id === preset.id && grant.granted && ACTIVE_RESOURCES.includes(grant.resource as (typeof ACTIVE_RESOURCES)[number])).length;
+            const assigned = admins.filter((admin) => admin.permission_preset_id === preset.id).length;
+            return <Link key={preset.id} href={`/admin/permissions/presets/${preset.id}`} className="group grid gap-3 px-5 py-4 transition hover:bg-secondary/40 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+              <div className="flex min-w-0 items-center gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Layers3 className="size-5" /></span><div className="min-w-0"><p className="font-semibold">{preset.name}</p><p className="truncate text-xs text-muted-foreground">{preset.description ?? "ยังไม่มีคำอธิบาย"}</p></div></div>
+              <div className="flex flex-wrap gap-2"><Badge variant="secondary">{enabled}/{ACTIVE_RESOURCES.length * ACTIONS.length} สิทธิ์</Badge><Badge variant="outline">{assigned} ผู้ใช้งาน</Badge></div>
+              <ArrowRight className="hidden size-5 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary sm:block" />
+            </Link>;
+          })}
+        </div>
+      </section>
+
+      <section>
+      <div className="mb-3"><h2 className="font-semibold">ผู้ดูแลระบบ</h2><p className="mt-1 text-xs text-muted-foreground">เลือกบัญชีเพื่อกำหนดชุดสิทธิ์</p></div>
       {admins.length === 0 ? (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          No Admin accounts yet — create one from{" "}
-          <span className="font-medium">Manage Admins</span> first.
+          ยังไม่มีบัญชีผู้ดูแลระบบ — กรุณาสร้างจากหน้า{" "}
+          <span className="font-medium">จัดการผู้ดูแลระบบ</span> ก่อน
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <table className="min-w-full border-collapse text-sm">
-            <thead>
-              <tr>
-                <th className="sticky left-0 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide dark:bg-slate-800">
-                  Admin
-                </th>
-                {ACTIVE_RESOURCES.map((resource) =>
-                  ACTIONS.map((action) => (
-                    <th
-                      key={`${resource}-${action}`}
-                      className="bg-slate-50 px-3 py-3 text-center text-xs font-medium dark:bg-slate-800"
-                    >
-                      <div>{RESOURCE_LABELS[resource]}</div>
-                      <div className="font-normal text-zinc-500 dark:text-zinc-400">
-                        {ACTION_LABELS[action]}
+        <div className="admin-panel divide-y divide-border overflow-hidden">
+          <div className="flex items-center justify-between bg-muted/45 px-5 py-3 text-xs text-muted-foreground">
+            <span>{admins.length} บัญชีผู้ดูแลระบบ</span>
+            <span>{presets.length} ชุดสิทธิ์</span>
+          </div>
+          <ul className="divide-y divide-border">
+            {admins.map((admin) => {
+              const preset = presets.find((candidate) => candidate.id === admin.permission_preset_id);
+
+              return (
+                <li key={admin.id}>
+                  <Link
+                    href={`/admin/permissions/${admin.id}`}
+                    className="group grid gap-4 px-5 py-5 transition-colors hover:bg-secondary/40 focus-visible:bg-secondary/40 focus-visible:outline-none sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <ShieldCheck className="size-5" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-foreground">{admin.display_name}</p>
+                        <p className="truncate text-sm text-muted-foreground">@{admin.username}{admin.contact_email ? ` · ${admin.contact_email}` : ""}</p>
                       </div>
-                    </th>
-                  ))
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {admins.map((admin) => (
-                <tr
-                  key={admin.id}
-                  className="border-t border-slate-100 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
-                >
-                  <td className="sticky left-0 whitespace-nowrap bg-white px-4 py-3 font-medium dark:bg-slate-900">
-                    {admin.username}
-                  </td>
-                  {ACTIVE_RESOURCES.map((resource) =>
-                    ACTIONS.map((action) => (
-                      <td
-                        key={`${admin.id}-${resource}-${action}`}
-                        className="px-3 py-2 text-center"
-                      >
-                        <PermissionCell
-                          adminId={admin.id}
-                          resource={resource}
-                          action={action}
-                          granted={hasPermission(
-                            admin.id,
-                            resource,
-                            action,
-                            grants
-                          )}
-                        />
-                      </td>
-                    ))
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                      <Badge variant="secondary" className="gap-1.5">
+                        <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                        {preset?.name ?? "ยังไม่ได้กำหนดชุดสิทธิ์"}
+                      </Badge>
+                      {!admin.is_active && <Badge className="bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">ปิดใช้งาน</Badge>}
+                      {admin.must_change_password && <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"><KeyRound className="size-3" /> รอเปลี่ยนรหัสผ่าน</Badge>}
+                    </div>
+                    <ArrowRight className="hidden size-5 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary sm:block" aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
+      </section>
     </div>
   );
 }

@@ -1,0 +1,27 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - generic [ref=f1e3]:
+      - generic [ref=f1e4]:
+        - img "โลโก้ V-Connect" [ref=f1e5]
+        - generic [ref=f1e6]:
+          - paragraph [ref=f1e7]: V-Connect
+          - paragraph [ref=f1e8]: แบ็กออฟฟิศ
+      - generic [ref=f1e9]:
+        - paragraph [ref=f1e10]: พื้นที่ทำงานฝ่ายบุคคล
+        - heading "งานบุคคลของคุณ รวมไว้ในที่เดียว" [level=1] [ref=f1e11]
+        - paragraph [ref=f1e12]: จัดการข้อมูลพนักงาน สิทธิ์การเข้าถึงของผู้ดูแลระบบ และการตั้งค่าเว็บไซต์
+      - paragraph [ref=f1e13]: สำหรับเจ้าหน้าที่ที่ได้รับอนุญาตเท่านั้น
+    - generic [ref=f1e15]:
+      - generic [ref=f1e16]:
+        - paragraph [ref=f1e17]: การเข้าถึงที่ได้รับอนุญาต
+        - heading "เข้าสู่ระบบของคุณ" [level=2] [ref=f1e18]
+        - paragraph [ref=f1e19]: กรอกชื่อผู้ใช้และรหัสผ่านของเจ้าของระบบหรือผู้ดูแลระบบ
+      - generic [ref=f1e20]:
+        - generic [ref=f1e21]:
+          - generic [ref=f1e22]: ชื่อผู้ใช้
+          - textbox "ชื่อผู้ใช้" [ref=f1e23]
+        - generic [ref=f1e24]:
+          - generic [ref=f1e25]: รหัสผ่าน
+          - textbox "รหัสผ่าน" [ref=f1e26]
+        - button "เข้าสู่ระบบ" [ref=f1e27] [cursor=pointer]
+  - region "Notifications alt+T"

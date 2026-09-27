@@ -73,6 +73,14 @@ export function WorksiteRow({
           </p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<a href={worksite.googleMapsUrl} target="_blank" rel="noopener noreferrer" />}
+          >
+            ดูแผนที่
+          </Button>
           {canUpdate && (
             <Dialog open={editing} onOpenChange={setEditing}>
               <DialogTrigger render={<Button type="button" variant="outline" size="sm" />}>แก้ไข</DialogTrigger>

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { uploadLeaveAttachment } from "./leave-attachments";
+import { notifyPerson } from "./line";
 
 /** Signed URLs are only ever handed to the Employee who submitted the request, generated fresh per read. */
 const ATTACHMENT_URL_TTL_SECONDS = 60 * 60;
@@ -339,5 +340,13 @@ export async function decide(
   }
 
   const row = Array.isArray(data) ? data[0] : data;
-  return toLeaveRequest(row as LeaveRequestRow);
+  const request = await toLeaveRequest(row as LeaveRequestRow);
+  const personId = (row as { person_id?: string }).person_id;
+  if (personId) {
+    void notifyPerson(
+      personId,
+      `${decision === "approved" ? "คำขอลาของคุณได้รับการอนุมัติแล้ว" : "คำขอลาของคุณไม่ได้รับการอนุมัติ"}\n${request.leaveTypeName} ${request.startDate}${request.endDate !== request.startDate ? ` ถึง ${request.endDate}` : ""}${note ? `\nหมายเหตุ: ${note}` : ""}`,
+    );
+  }
+  return request;
 }

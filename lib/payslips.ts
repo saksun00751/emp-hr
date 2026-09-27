@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { uploadPayslipFile } from "./payslip-storage";
+import { notifyPerson } from "./line";
 
 export { PermissionDeniedError } from "./permissions";
 
@@ -134,5 +135,6 @@ export async function upload(
     await admin.storage.from("payslips").remove([existing.file_path]);
   }
 
+  void notifyPerson(personId, `สลิปเงินเดือนงวด ${data.pay_period.slice(0, 7)} ออกแล้ว เปิดดูได้ในแอป V-Connect`);
   return { id: data.id, payPeriod: data.pay_period, createdAt: data.created_at };
 }

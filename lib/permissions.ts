@@ -39,7 +39,12 @@ export const RESOURCES = [
   "company_settings",
   "departments",
   "vehicles",
+  "worksites",
+  "fuel_stock",
+  "fuel_records",
   "leave",
+  "repairs",
+  "expenses",
 ] as const;
 
 export const ACTIONS = ["create", "read", "update", "delete"] as const;
@@ -49,6 +54,21 @@ export type Action = (typeof ACTIONS)[number];
 
 export interface PermissionGrant {
   admin_id: string;
+  resource: Resource;
+  action: Action;
+  granted: boolean;
+}
+
+export interface PermissionPreset {
+  id: number;
+  name: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PermissionPresetGrant {
+  preset_id: number;
   resource: Resource;
   action: Action;
   granted: boolean;
@@ -154,14 +174,14 @@ export async function getOwnGrants(
  */
 export class PermissionDeniedError extends Error {
   constructor(resource: Resource, action: Action) {
-    super(`You do not have permission to ${action} ${resource}.`);
+    super(`คุณไม่มีสิทธิ์ ${action} ${resource}`);
     this.name = "PermissionDeniedError";
   }
 }
 
 export class PasswordChangeRequiredError extends Error {
   constructor() {
-    super("You must change your temporary password before continuing.");
+    super("คุณต้องเปลี่ยนรหัสผ่านชั่วคราวก่อนใช้งานต่อ");
     this.name = "PasswordChangeRequiredError";
   }
 }
@@ -274,4 +294,103 @@ export async function setPermissionGrant(
   }
 
   return data as PermissionGrant;
+}
+
+export async function listPermissionPresets(
+  supabase: SupabaseClient
+): Promise<PermissionPreset[]> {
+  await requireOwner(supabase);
+  const { data, error } = await supabase
+    .from("permission_presets")
+    .select("id, name, description, created_at, updated_at")
+    .order("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as PermissionPreset[];
+}
+
+export async function listPermissionPresetGrants(
+  supabase: SupabaseClient
+): Promise<PermissionPresetGrant[]> {
+  await requireOwner(supabase);
+  const { data, error } = await supabase
+    .from("permission_preset_grants")
+    .select("preset_id, resource, action, granted");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as PermissionPresetGrant[];
+}
+
+export async function createPermissionPreset(
+  supabase: SupabaseClient,
+  nameInput: string,
+  descriptionInput?: string | null
+): Promise<PermissionPreset> {
+  await requireOwner(supabase);
+  const name = nameInput.trim();
+  const description = descriptionInput?.trim() || null;
+  if (!name || name.length > 80) throw new Error("ชื่อชุดสิทธิ์ต้องมีความยาว 1-80 ตัวอักษร");
+  if (description && description.length > 240) throw new Error("คำอธิบายต้องมีความยาวไม่เกิน 240 ตัวอักษร");
+  const { data, error } = await supabase
+    .from("permission_presets")
+    .insert({ name, description })
+    .select("id, name, description, created_at, updated_at")
+    .single();
+  if (error) throw new Error(error.code === "23505" ? "มีชื่อชุดสิทธิ์นี้แล้ว" : error.message);
+  return data as PermissionPreset;
+}
+
+export async function assignPermissionPreset(
+  supabase: SupabaseClient,
+  adminId: string,
+  presetId: number
+): Promise<void> {
+  await requireOwner(supabase);
+  const [presetResult, grantsResult] = await Promise.all([
+    supabase.from("permission_presets").select("id").eq("id", presetId).maybeSingle(),
+    supabase.from("permission_preset_grants").select("resource, action, granted").eq("preset_id", presetId),
+  ]);
+  if (presetResult.error) throw new Error(presetResult.error.message);
+  if (!presetResult.data) throw new Error("ไม่พบชุดสิทธิ์นี้");
+  if (grantsResult.error) throw new Error(grantsResult.error.message);
+
+  const presetGrants = (grantsResult.data ?? []) as Pick<PermissionPresetGrant, "resource" | "action" | "granted">[];
+  const resolved = RESOURCES.flatMap((resource) => ACTIONS.map((action) => ({
+    admin_id: adminId,
+    resource,
+    action,
+    granted: presetGrants.find((grant) => grant.resource === resource && grant.action === action)?.granted ?? false,
+    updated_at: new Date().toISOString(),
+  })));
+  const { error: grantError } = await supabase.from("permission_grants").upsert(resolved, { onConflict: "admin_id,resource,action" });
+  if (grantError) throw new Error(grantError.message);
+  const { data, error } = await supabase.from("profiles")
+    .update({ permission_preset_id: presetId })
+    .eq("id", adminId).eq("role", "admin").select("id").maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("ไม่พบบัญชีผู้ดูแลระบบนี้");
+}
+
+export async function setPermissionPresetGrant(
+  supabase: SupabaseClient,
+  presetId: number,
+  resource: Resource,
+  action: Action,
+  granted: boolean
+): Promise<void> {
+  await requireOwner(supabase);
+  const now = new Date().toISOString();
+  const { error } = await supabase.from("permission_preset_grants").upsert(
+    { preset_id: presetId, resource, action, granted, updated_at: now },
+    { onConflict: "preset_id,resource,action" }
+  );
+  if (error) throw new Error(error.message);
+
+  const { data: admins, error: adminsError } = await supabase
+    .from("profiles").select("id").eq("role", "admin").eq("permission_preset_id", presetId);
+  if (adminsError) throw new Error(adminsError.message);
+  if (!admins?.length) return;
+  const { error: syncError } = await supabase.from("permission_grants").upsert(
+    admins.map(({ id }) => ({ admin_id: id, resource, action, granted, updated_at: now })),
+    { onConflict: "admin_id,resource,action" }
+  );
+  if (syncError) throw new Error(syncError.message);
 }

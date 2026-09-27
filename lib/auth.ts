@@ -28,15 +28,15 @@ export function usernameToSyntheticEmail(username: string): string {
  * occurred, and this message never varies regardless of which failure
  * Supabase reports.
  */
-export const GENERIC_LOGIN_ERROR = "Incorrect username or password.";
+export const GENERIC_LOGIN_ERROR = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
 
 export interface Profile {
   id: string;
   username: string;
+  display_name: string;
   role: "owner" | "admin";
   contact_email: string | null;
   must_change_password: boolean;
-  employee_id: string | null;
   is_active: boolean;
   /**
    * Ticket 06: personal dark/light preference for the admin panel UI.
@@ -124,7 +124,7 @@ export async function getCurrentProfile(
   const { data: profile, error } = await supabase
     .from("profiles")
     .select(
-      "id, username, role, contact_email, must_change_password, employee_id, is_active, theme_preference"
+      "id, username, display_name, role, contact_email, must_change_password, is_active, theme_preference"
     )
     .eq("id", user.id)
     .single();
@@ -185,7 +185,7 @@ export async function changePassword(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    throw new Error("Not signed in.");
+    throw new Error("ยังไม่ได้เข้าสู่ระบบ");
   }
 
   const { error: updateAuthError } = await supabase.auth.updateUser({
@@ -205,4 +205,99 @@ export async function changePassword(
   if (updateProfileError) {
     throw new Error(updateProfileError.message);
   }
+}
+
+export interface UpdateOwnProfileInput {
+  username: string;
+  displayName: string;
+  contactEmail?: string | null;
+}
+
+/**
+ * Self-service profile edit: lets the currently signed-in Owner/Admin
+ * change their own `username`/`contact_email` — distinct from
+ * `lib/admins.ts#updateAdminUsername`, which is Owner-only and scoped to
+ * *other* Admin accounts (`role = "admin"`, never an Owner's own row).
+ * This one has no role restriction (an Owner can rename themselves too)
+ * but can only ever touch the caller's own row: `user.id` is read from
+ * the caller's own authenticated session, never from client-supplied
+ * input, same as `changePassword` above.
+ *
+ * Keeps `auth.users.email` (the synthetic login email, derived from
+ * username) in sync via the service-role Auth admin API first — since
+ * `signInWithUsername` re-derives that email from the *current* username
+ * on every login, changing only `profiles.username` would permanently
+ * lock the account out. The `profiles` write itself also goes through
+ * the service-role client (no self-service update RLS policy — see
+ * `changePassword`'s docstring), scoped to exactly the caller's own id.
+ */
+export async function updateOwnProfile(
+  supabase: SupabaseClient,
+  input: UpdateOwnProfileInput
+): Promise<Profile> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error("ยังไม่ได้เข้าสู่ระบบ");
+  }
+
+  const username = input.username.trim().toLowerCase();
+  const displayName = input.displayName.trim();
+  if (!/^[a-z0-9_-]{3,30}$/.test(username)) {
+    throw new Error(
+      "ชื่อผู้ใช้ต้องเป็นตัวอักษรภาษาอังกฤษ ตัวเลข ขีดล่าง หรือขีดกลาง ความยาว 3-30 ตัวอักษร"
+    );
+  }
+  if (!displayName || displayName.length > 100) {
+    throw new Error("ชื่อที่ใช้แสดงต้องมีความยาว 1-100 ตัวอักษร");
+  }
+
+  const admin = createServiceRoleSupabaseClient();
+  const { data: current, error: currentError } = await admin
+    .from("profiles")
+    .select(
+      "id, username, display_name, role, contact_email, must_change_password, is_active, theme_preference"
+    )
+    .eq("id", user.id)
+    .single();
+
+  if (currentError || !current) {
+    throw new Error(currentError?.message ?? "ไม่พบข้อมูลบัญชีของคุณ");
+  }
+
+  if (username !== current.username) {
+    const { error: updateAuthError } = await admin.auth.admin.updateUserById(
+      user.id,
+      { email: usernameToSyntheticEmail(username), email_confirm: true }
+    );
+
+    if (updateAuthError) {
+      throw new Error(updateAuthError.message);
+    }
+  }
+
+  const { data, error } = await admin
+    .from("profiles")
+    .update({ username, display_name: displayName, contact_email: input.contactEmail ?? null })
+    .eq("id", user.id)
+    .select(
+      "id, username, display_name, role, contact_email, must_change_password, is_active, theme_preference"
+    )
+    .single();
+
+  if (error || !data) {
+    // Compensate if the profile write failed after the Auth email already
+    // changed, so login (derived from username) doesn't silently break.
+    if (username !== current.username) {
+      await admin.auth.admin.updateUserById(user.id, {
+        email: usernameToSyntheticEmail(current.username),
+        email_confirm: true,
+      });
+    }
+    throw new Error(error?.message ?? "ไม่สามารถอัปเดตโปรไฟล์ได้");
+  }
+
+  return data as Profile;
 }

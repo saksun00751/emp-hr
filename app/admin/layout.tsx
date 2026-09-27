@@ -4,9 +4,17 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile, requiresPasswordChange } from "@/lib/auth";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { AdminSidebarNav, type AdminNavLink } from "@/components/admin-sidebar-nav";
-import { logoutAction } from "./actions";
+import {
+  AdminSidebarNav,
+  type AdminNavItem,
+  type AdminNavLink,
+} from "@/components/admin-sidebar-nav";
+import { getPublicSiteSettings } from "@/lib/company-settings";
+import { AdminMobileMenu } from "@/components/admin-mobile-menu";
+import { SiteLogo } from "@/components/site-logo";
+import { AdminProfileMenu } from "@/components/admin-profile-menu";
+import { AdminBreadcrumbs } from "@/components/admin-breadcrumbs";
+import { REPORT_DEFINITIONS } from "@/lib/report-catalog";
 
 /**
  * Ticket 03: server-side gate for every route under /admin, not just the
@@ -31,8 +39,8 @@ import { logoutAction } from "./actions";
  * sidebar shell, not a top header bar — the standard back-office layout
  * (persistent left nav, content to the right) instead of the flat
  * pill-nav-under-a-header this app started with. The permission-gated
- * link list is still computed server-side here (same `canPerform` checks
- * as before); only the *rendering* of that list — which needs the active
+ * navigation tree is still computed server-side here (same `canPerform`
+ * checks as before); only the *rendering* of that tree — which needs the active
  * route for highlighting — moved into the client-side
  * `AdminSidebarNav`, since `usePathname()` isn't available in this async
  * Server Component.
@@ -44,6 +52,7 @@ export default async function AdminLayout({
 }) {
   const supabase = await createServerActionSupabaseClient();
   const profile = await getCurrentProfile(supabase);
+  const siteSettings = await getPublicSiteSettings();
 
   if (!profile) {
     redirect("/login");
@@ -59,77 +68,143 @@ export default async function AdminLayout({
   // with this specific read grant" — see lib/permissions.ts.
   const grants = profile.role === "owner" ? [] : await getOwnGrants(supabase);
   const canViewEmployees = canPerform(profile, "employees", "read", grants);
+  const canViewDepartments = canPerform(profile, "departments", "read", grants);
+  const canViewVehicles = canPerform(profile, "vehicles", "read", grants);
+  const canViewWorksites = canPerform(profile, "worksites", "read", grants);
+  const canViewLeave = canPerform(profile, "leave", "read", grants);
+  const canViewRepairs = canPerform(profile, "repairs", "read", grants);
+  const canViewExpenses = canPerform(profile, "expenses", "read", grants);
   const canViewCompanySettings = canPerform(
     profile,
     "company_settings",
     "read",
     grants
   );
+  const canViewFuel = canPerform(profile, "fuel_stock", "read", grants) || canPerform(profile, "fuel_records", "read", grants);
 
-  const navLinks: AdminNavLink[] = [{ href: "/admin", label: "Dashboard" }];
+  const peopleLinks: AdminNavLink[] = [];
+  const organizationLinks: AdminNavLink[] = [];
+  const operationsLinks: AdminNavLink[] = [];
+  const financeLinks: AdminNavLink[] = [];
+  const reportLinks: AdminNavLink[] = [];
+  const settingsLinks: AdminNavLink[] = [];
+
   if (canViewEmployees) {
-    navLinks.push({ href: "/admin/employees", label: "Employees", description: "People records" });
+    peopleLinks.push(
+      { type: "link", href: "/admin/employees", label: "พนักงาน", description: "ข้อมูลบุคคล" },
+      { type: "link", href: "/admin/attendance", label: "เวลาเข้า-ออกงาน", description: "บันทึกลงเวลาจากแอป" }
+    );
+  }
+  if (canViewDepartments) {
+    organizationLinks.push({ type: "link", href: "/admin/departments", label: "แผนก", description: "โครงสร้างองค์กร" });
+  }
+  if (canViewVehicles) {
+    organizationLinks.push({ type: "link", href: "/admin/vehicles", label: "รถบริษัท", description: "ทรัพย์สินและการผูกกับพนักงาน" });
+  }
+  if (canViewWorksites) {
+    organizationLinks.push({ type: "link", href: "/admin/worksites", label: "ไซต์งาน", description: "ตำแหน่งและรัศมี Check-in" });
+  }
+  if (canViewLeave) {
+    peopleLinks.push(
+      { type: "link", href: "/admin/leave", label: "การลางาน", description: "คำขอลาที่รออนุมัติ" },
+      { type: "link", href: "/admin/leave/types", label: "ประเภทการลา", description: "ประเภทและโควตาวันลา" }
+    );
+  }
+  if (canViewRepairs) {
+    operationsLinks.push(
+      { type: "link", href: "/admin/repairs", label: "แจ้งซ่อม", description: "คำขออนุมัติจากแอป" },
+      { type: "link", href: "/admin/repairs/types", label: "ประเภทการซ่อม", description: "ตัวเลือกสำหรับพนักงาน" }
+    );
+  }
+  if (canViewExpenses) {
+    financeLinks.push(
+      { type: "link", href: "/admin/expenses", label: "เบิกค่าใช้จ่าย", description: "รายการที่รออนุมัติ" },
+      { type: "link", href: "/admin/expenses/categories", label: "หมวดค่าใช้จ่าย", description: "ตัวเลือกสำหรับพนักงาน" }
+    );
   }
   if (canViewCompanySettings) {
-    navLinks.push({ href: "/admin/settings", label: "Company Settings", description: "Brand and theme" });
+    settingsLinks.push({ type: "link", href: "/admin/settings", label: "ตั้งค่าเว็บไซต์", description: "ชื่อ โลโก้ และธีม" });
+  }
+  if (canViewFuel) {
+    operationsLinks.unshift({ type: "link", href: "/admin/fuel", label: "คลังน้ำมัน", description: "สต็อกและรายการเติม" });
   }
   if (profile.role === "owner") {
-    navLinks.push(
-      { href: "/admin/admins", label: "Manage Admins", description: "Accounts and access" },
-      { href: "/admin/permissions", label: "Permission Matrix", description: "Role permissions" }
+    settingsLinks.push(
+      { type: "link", href: "/admin/admins", label: "ผู้ดูแลระบบ", description: "บัญชีผู้ดูแล" },
+      { type: "link", href: "/admin/permissions", label: "สิทธิ์การเข้าถึง", description: "สิทธิ์ตามบทบาท" }
     );
   }
 
+  for (const report of REPORT_DEFINITIONS) {
+    if (canPerform(profile, report.resource, "read", grants)) {
+      reportLinks.push({
+        type: "link",
+        href: `/admin/reports/${report.slug}`,
+        label: report.label,
+        description: report.description,
+      });
+    }
+  }
+  if (canViewFuel) {
+    reportLinks.push({
+      type: "link",
+      href: "/admin/fuel/reports",
+      label: "คลังน้ำมัน",
+      description: "รับเข้า จ่ายออก และยอดคงเหลือรายเดือน",
+    });
+  }
+
+  const navItems: AdminNavItem[] = [
+    { type: "link", href: "/admin", label: "แดชบอร์ด", description: "ภาพรวมระบบ", icon: "dashboard" },
+  ];
+  if (peopleLinks.length) navItems.push({ type: "group", id: "people", label: "บุคลากร", description: "พนักงาน เวลา และการลา", icon: "people", children: peopleLinks });
+  if (organizationLinks.length) navItems.push({ type: "group", id: "organization", label: "โครงสร้างและทรัพย์สิน", description: "หน่วยงาน ไซต์ และรถ", icon: "organization", children: organizationLinks });
+  if (operationsLinks.length) navItems.push({ type: "group", id: "operations", label: "งานปฏิบัติการ", description: "น้ำมันและงานซ่อม", icon: "operations", children: operationsLinks });
+  if (financeLinks.length) navItems.push({ type: "group", id: "finance", label: "ค่าใช้จ่าย", description: "รายการเบิกและหมวด", icon: "finance", children: financeLinks });
+  if (reportLinks.length) navItems.push({ type: "group", id: "reports", label: "รายงาน", description: "สรุปข้อมูลแยกตามเมนู", icon: "reports", children: reportLinks });
+  if (settingsLinks.length) navItems.push({ type: "group", id: "settings", label: "การตั้งค่า", description: "เว็บไซต์ บัญชี และสิทธิ์", icon: "settings", children: settingsLinks });
+  navItems.push({ type: "link", href: "/admin/profile", label: "โปรไฟล์", description: "บัญชีและรหัสผ่านของฉัน", icon: "profile" });
+
+  const roleLabel = profile.role === "owner" ? "เจ้าของระบบ" : "ผู้ดูแลระบบ";
+
   return (
-    <div className="flex min-h-screen flex-1 flex-col bg-[#f5f4fa] text-slate-900 dark:bg-[#0f1117] dark:text-slate-100 lg:flex-row">
-      <aside className="flex shrink-0 flex-col border-b border-violet-100 bg-[#fbfaff] lg:sticky lg:top-0 lg:h-screen lg:w-[248px] lg:border-b-0 lg:border-r dark:border-slate-800 dark:bg-[#171522]">
+    <div className="flex min-h-screen flex-1 flex-col bg-background text-foreground lg:flex-row">
+      <aside className="hidden shrink-0 flex-col border-primary/15 bg-card lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[264px] lg:border-r">
         <Link
           href="/admin"
-          className="flex items-center gap-3 border-b border-slate-100 px-6 py-6 dark:border-slate-800"
+          className="flex items-center gap-3 border-b border-primary/10 px-6 py-5"
         >
-          <span className="grid size-10 place-items-center rounded-xl bg-violet-600 text-sm font-bold text-white shadow-sm shadow-violet-300/40">EH</span>
+          <SiteLogo logoUrl={siteSettings.logo_url} name={siteSettings.company_name} />
           <span>
-            <span className="block text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">Emp-HR</span>
-            <span className="block text-[11px] uppercase tracking-[0.18em] text-violet-500">Admin workspace</span>
+            <span className="block text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">{siteSettings.company_name}</span>
+            <span className="block text-[11px] uppercase tracking-[0.18em] text-primary">ระบบหลังบ้าน</span>
           </span>
         </Link>
-        <div className="flex flex-1 flex-col justify-between gap-5 overflow-y-auto p-3 lg:p-4">
-          <AdminSidebarNav links={navLinks} />
-          <div className="hidden flex-col gap-3 border-t border-slate-100 pt-4 lg:flex dark:border-slate-800">
-            <div className="flex items-center gap-3 px-1 text-xs text-slate-500">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-blue-50 font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{profile.username.slice(0, 2).toUpperCase()}</span>
-              <div className="min-w-0">
-              <div className="truncate font-medium text-slate-800 dark:text-slate-100">
-                {profile.username}
-              </div>
-              <div className="capitalize">{profile.role} account</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <ThemeToggle initialPreference={profile.theme_preference} />
-              <form action={logoutAction} className="flex-1">
-                <button
-                  type="submit"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Log out
-                </button>
-              </form>
-            </div>
-          </div>
+        <div className="flex flex-1 flex-col overflow-y-auto px-3 py-5">
+          <AdminSidebarNav items={navItems} />
         </div>
+        <p className="border-t border-primary/10 px-6 py-4 text-[11px] text-muted-foreground">HR workspace · {roleLabel}</p>
       </aside>
-      <main className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
-        <header className="flex h-[72px] items-center justify-between border-b border-slate-200/70 bg-white px-5 shadow-[0_1px_8px_rgba(15,23,42,0.03)] dark:border-slate-800 dark:bg-slate-900 lg:px-10">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.14em] text-violet-500">Emp-HR / Workspace</p>
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Human Resources</p>
-          </div><div className="hidden items-center gap-3 sm:flex"><div className="flex h-9 w-56 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-400 dark:border-slate-700 dark:bg-slate-800">Search workspace <span className="ml-auto rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] dark:border-slate-600 dark:bg-slate-700">⌘ K</span></div><span className="size-2 rounded-full bg-emerald-500" title="Online" /></div>
-          <div className="flex items-center gap-2 lg:hidden">
-            <span className="text-xs text-slate-500">{profile.username}</span>
-            <form action={logoutAction}><button className="rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700">Log out</button></form>
+      <main data-theme-content className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+        <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-primary/15 bg-background/85 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <AdminMobileMenu
+              items={navItems}
+              siteName={siteSettings.company_name}
+              logoUrl={siteSettings.logo_url}
+              username={profile.username}
+              displayName={profile.display_name}
+              roleLabel={roleLabel}
+              themePreference={profile.theme_preference}
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">พื้นที่ทำงานฝ่ายบุคคล</p>
+              <p className="truncate text-[11px] text-muted-foreground">{siteSettings.company_name}</p>
+            </div>
           </div>
+          <AdminProfileMenu username={profile.username} displayName={profile.display_name} roleLabel={roleLabel} />
         </header>
+        <AdminBreadcrumbs />
         {children}
       </main>
     </div>

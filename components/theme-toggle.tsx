@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { setThemeAction, type ThemeActionState } from "@/app/admin/actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const initialState: ThemeActionState = {};
 
@@ -57,15 +59,15 @@ export function ThemeToggle({
         setIsDark(next === "dark");
       }}
     >
-      <input type="hidden" name="preference" value={next} />
-      <button
+      <Input type="hidden" name="preference" value={next} />
+      <Button
         type="submit"
         disabled={pending}
-        aria-label={`Switch to ${next} mode`}
-        className="rounded-lg border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+        aria-label={next === "dark" ? "เปลี่ยนเป็นโหมดมืด" : "เปลี่ยนเป็นโหมดสว่าง"}
+        className="rounded-lg border border-primary/20 bg-background/60 px-3 py-2 text-xs font-medium text-foreground transition hover:bg-primary/10 hover:text-primary"
       >
-        {isDark ? "Light mode" : "Dark mode"}
-      </button>
+        {isDark ? "โหมดสว่าง" : "โหมดมืด"}
+      </Button>
       {state.error && (
         <p
           role="alert"

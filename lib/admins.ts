@@ -4,8 +4,8 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
 
 /**
  * Ticket 04: the full Owner-exclusive lifecycle for Admin accounts (create,
- * edit username, force-reset password, deactivate/reactivate, link/unlink
- * an Employee record). Per ADR-0003, none of this is delegable through the
+ * edit username, force-reset password, and deactivate/reactivate). Per
+ * ADR-0003, none of this is delegable through the
  * permission matrix — it's hard-coded to `role = owner`.
  *
  * Enforcement is two layers, per the spec's "defense in depth" testing
@@ -34,7 +34,7 @@ import { createServiceRoleSupabaseClient } from "./supabase/admin";
  */
 export class NotOwnerError extends Error {
   constructor() {
-    super("Only an Owner can manage Admin accounts.");
+    super("เฉพาะเจ้าของระบบเท่านั้นที่จัดการบัญชีผู้ดูแลระบบได้");
     this.name = "NotOwnerError";
   }
 }
@@ -67,16 +67,17 @@ export function generateTemporaryPassword(): string {
 export interface AdminAccount {
   id: string;
   username: string;
+  display_name: string;
   role: "owner" | "admin";
   contact_email: string | null;
   must_change_password: boolean;
-  employee_id: string | null;
   is_active: boolean;
+  permission_preset_id: number | null;
   created_at: string;
 }
 
 const ADMIN_ACCOUNT_COLUMNS =
-  "id, username, role, contact_email, must_change_password, employee_id, is_active, created_at";
+  "id, username, display_name, role, contact_email, must_change_password, is_active, permission_preset_id, created_at";
 
 /** Lists every Admin account (not Owners), for the Owner-only admin list UI. */
 export async function listAdmins(
@@ -99,8 +100,8 @@ export async function listAdmins(
 
 export interface CreateAdminInput {
   username: string;
+  displayName?: string | null;
   contactEmail?: string | null;
-  employeeId?: string | null;
 }
 
 export interface CreateAdminResult {
@@ -128,8 +129,12 @@ export async function createAdmin(
   await requireOwner(supabase);
 
   const username = input.username.trim().toLowerCase();
+  const displayName = input.displayName?.trim() || username;
   if (!/^[a-z0-9_-]{3,30}$/.test(username)) {
-    throw new Error("Username must be 3-30 English letters, numbers, underscores, or hyphens.");
+    throw new Error("ชื่อผู้ใช้ต้องเป็นตัวอักษรภาษาอังกฤษ ตัวเลข ขีดล่าง หรือขีดกลาง ความยาว 3-30 ตัวอักษร");
+  }
+  if (displayName.length > 100) {
+    throw new Error("ชื่อที่ใช้แสดงต้องมีความยาวไม่เกิน 100 ตัวอักษร");
   }
 
   const temporaryPassword = generateTemporaryPassword();
@@ -145,16 +150,16 @@ export async function createAdmin(
 
   if (createUserError || !userData?.user) {
     throw new Error(
-      createUserError?.message ?? "Failed to create the Admin auth user."
+      createUserError?.message ?? "ไม่สามารถสร้างบัญชีผู้ใช้สำหรับผู้ดูแลระบบได้"
     );
   }
 
   const { error: profileError } = await supabase.from("profiles").insert({
     id: userData.user.id,
     username,
+    display_name: displayName,
     role: "admin",
     contact_email: input.contactEmail ?? null,
-    employee_id: input.employeeId ?? null,
     must_change_password: true,
   });
 
@@ -167,6 +172,25 @@ export async function createAdmin(
   }
 
   return { id: userData.user.id, username, temporaryPassword };
+}
+
+export async function updateAdminDisplayName(
+  supabase: SupabaseClient,
+  adminId: string,
+  displayNameInput: string
+): Promise<AdminAccount> {
+  await requireOwner(supabase);
+  const displayName = displayNameInput.trim();
+  if (!displayName || displayName.length > 100) {
+    throw new Error("ชื่อที่ใช้แสดงต้องมีความยาว 1-100 ตัวอักษร");
+  }
+  const { data, error } = await supabase.from("profiles")
+    .update({ display_name: displayName })
+    .eq("id", adminId).eq("role", "admin")
+    .select(ADMIN_ACCOUNT_COLUMNS).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("ไม่พบบัญชีผู้ดูแลระบบนี้");
+  return data as AdminAccount;
 }
 
 /**
@@ -189,7 +213,7 @@ export async function updateAdminUsername(
 
   const username = newUsername.trim().toLowerCase();
   if (!/^[a-z0-9_-]{3,30}$/.test(username)) {
-    throw new Error("Username must be 3-30 English letters, numbers, underscores, or hyphens.");
+    throw new Error("ชื่อผู้ใช้ต้องเป็นตัวอักษรภาษาอังกฤษ ตัวเลข ขีดล่าง หรือขีดกลาง ความยาว 3-30 ตัวอักษร");
   }
 
   const { data: target } = await supabase
@@ -198,7 +222,7 @@ export async function updateAdminUsername(
     .eq("id", adminId)
     .eq("role", "admin")
     .maybeSingle();
-  if (!target) throw new Error("Admin account not found.");
+  if (!target) throw new Error("ไม่พบบัญชีผู้ดูแลระบบนี้");
 
   const serviceRole = createServiceRoleSupabaseClient();
   const { error: updateAuthError } = await serviceRole.auth.admin.updateUserById(
@@ -223,7 +247,7 @@ export async function updateAdminUsername(
       email: usernameToSyntheticEmail(target.username),
       email_confirm: true,
     });
-    throw new Error(error?.message ?? "Failed to update Admin profile.");
+    throw new Error(error?.message ?? "ไม่สามารถอัปเดตโปรไฟล์ผู้ดูแลระบบได้");
   }
   return data as AdminAccount;
 }
@@ -251,7 +275,7 @@ export async function resetAdminPassword(
     .eq("id", adminId)
     .eq("role", "admin")
     .maybeSingle();
-  if (!target) throw new Error("Admin account not found.");
+  if (!target) throw new Error("ไม่พบบัญชีผู้ดูแลระบบนี้");
 
   const temporaryPassword = generateTemporaryPassword();
   const serviceRole = createServiceRoleSupabaseClient();
@@ -277,7 +301,7 @@ export async function resetAdminPassword(
     throw new Error(error.message);
   }
 
-  if (!data) throw new Error("Admin account not found.");
+  if (!data) throw new Error("ไม่พบบัญชีผู้ดูแลระบบนี้");
 
   return { id: adminId, temporaryPassword };
 }
@@ -308,39 +332,7 @@ export async function setAdminActive(
   }
 
   if (!data) {
-    throw new Error("Admin account not found.");
-  }
-
-  return data as AdminAccount;
-}
-
-/**
- * Links (or unlinks, when `employeeId` is `null`) an Admin's `employee_id`.
- * No existence check against an Employee table here — that table doesn't
- * exist until ticket 07/11 (see migration comment) — so this trusts the
- * caller (the Owner-only UI) to pass a valid id once Employees exist.
- */
-export async function setAdminEmployeeLink(
-  supabase: SupabaseClient,
-  adminId: string,
-  employeeId: string | null
-): Promise<AdminAccount> {
-  await requireOwner(supabase);
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ employee_id: employeeId })
-    .eq("id", adminId)
-    .eq("role", "admin")
-    .select(ADMIN_ACCOUNT_COLUMNS)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  if (!data) {
-    throw new Error("Admin account not found.");
+    throw new Error("ไม่พบบัญชีผู้ดูแลระบบนี้");
   }
 
   return data as AdminAccount;
@@ -373,7 +365,7 @@ export async function deleteAdmin(
   }
 
   if (!data) {
-    throw new Error("Admin account not found.");
+    throw new Error("ไม่พบบัญชีผู้ดูแลระบบนี้");
   }
 
   const serviceRole = createServiceRoleSupabaseClient();

@@ -1,6 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   changePasswordAction,
   type ChangePasswordFormState,
@@ -17,10 +20,10 @@ export function ChangePasswordForm() {
   return (
     <form action={action} className="flex w-full max-w-sm flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <label htmlFor="password" className="text-sm font-medium">
-          New password
-        </label>
-        <input
+        <Label htmlFor="password" className="text-sm font-medium">
+          รหัสผ่านใหม่
+        </Label>
+        <Input
           id="password"
           name="password"
           type="password"
@@ -32,10 +35,10 @@ export function ChangePasswordForm() {
       </div>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="confirmPassword" className="text-sm font-medium">
-          Confirm new password
-        </label>
-        <input
+        <Label htmlFor="confirmPassword" className="text-sm font-medium">
+          ยืนยันรหัสผ่านใหม่
+        </Label>
+        <Input
           id="confirmPassword"
           name="confirmPassword"
           type="password"
@@ -52,13 +55,13 @@ export function ChangePasswordForm() {
         </p>
       )}
 
-      <button
+      <Button
         type="submit"
         disabled={pending}
         className="mt-2 rounded-full bg-foreground px-5 py-2 text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]"
       >
-        {pending ? "Updating..." : "Set new password"}
-      </button>
+        {pending ? "กำลังบันทึก..." : "ตั้งรหัสผ่านใหม่"}
+      </Button>
     </form>
   );
 }

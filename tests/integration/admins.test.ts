@@ -6,7 +6,6 @@ import {
   NotOwnerError,
   resetAdminPassword,
   setAdminActive,
-  setAdminEmployeeLink,
   updateAdminUsername,
 } from "@/lib/admins";
 import { signInWithUsername, usernameToSyntheticEmail } from "@/lib/auth";
@@ -375,43 +374,6 @@ describe("setAdminActive", () => {
       .eq("id", victimId)
       .single();
     expect(victimProfile?.is_active).toBe(true);
-  });
-});
-
-describe("setAdminEmployeeLink", () => {
-  it("lets an Owner set and unset an Admin's employee_id", async () => {
-    const ownerUsername = uniqueUsername("owner");
-    const ownerPassword = "Owner-Password-1";
-    await seedOwner(ownerUsername, ownerPassword);
-    const ownerClient = await signInAs(ownerUsername, ownerPassword);
-
-    const adminId = await seedAdmin(
-      uniqueUsername("linkme"),
-      "Admin-Password-1"
-    );
-
-    // A real Employee row, not a fake UUID: ticket 07 added
-    // profiles.employee_id's FK constraint (public.employees didn't exist
-    // yet when this test was first written).
-    const serviceRole = createServiceRoleSupabaseClient();
-    const { data: employee, error: employeeError } = await serviceRole
-      .from("employees")
-      .insert({ name: "Link Test Employee", position: "Engineer" })
-      .select("id")
-      .single();
-    if (employeeError || !employee) {
-      throw employeeError ?? new Error("Failed to seed test Employee");
-    }
-
-    const linked = await setAdminEmployeeLink(
-      ownerClient,
-      adminId,
-      employee.id
-    );
-    expect(linked.employee_id).toBe(employee.id);
-
-    const unlinked = await setAdminEmployeeLink(ownerClient, adminId, null);
-    expect(unlinked.employee_id).toBeNull();
   });
 });
 

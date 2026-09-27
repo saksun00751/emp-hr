@@ -3,6 +3,7 @@ import {
   GENERIC_LOGIN_ERROR,
   getCurrentProfile,
   signInWithUsername,
+  updateOwnProfile,
   usernameToSyntheticEmail,
 } from "@/lib/auth";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
@@ -64,6 +65,25 @@ describe("signInWithUsername", () => {
     const profile = await getCurrentProfile(supabase);
     expect(profile?.username).toBe(username);
     expect(profile?.role).toBe("owner");
+  });
+
+  it("lets an Owner edit a display name without changing the login username", async () => {
+    const username = `owner-${crypto.randomUUID().slice(0, 8)}`;
+    const password = "Correct-Horse-Battery-1";
+    await seedOwner(username, password);
+    const supabase = createServerSupabaseClient();
+    await signInWithUsername(username, password, supabase);
+
+    const updated = await updateOwnProfile(supabase, {
+      username,
+      displayName: "สมชาย เจ้าของระบบ",
+      contactEmail: null,
+    });
+
+    expect(updated.display_name).toBe("สมชาย เจ้าของระบบ");
+    expect(updated.username).toBe(username);
+    const nextLogin = await signInWithUsername(username, password, createServerSupabaseClient());
+    expect(nextLogin.session).not.toBeNull();
   });
 
   it("rejects the correct username with the wrong password, with the generic message", async () => {

@@ -6,7 +6,7 @@ import {
   deleteAdmin,
   resetAdminPassword,
   setAdminActive,
-  setAdminEmployeeLink,
+  updateAdminDisplayName,
   updateAdminUsername,
 } from "@/lib/admins";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
@@ -25,6 +25,7 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 export interface AdminsActionState {
   error?: string;
   notice?: string;
+  temporaryPassword?: string;
 }
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -36,10 +37,11 @@ export async function createAdminAction(
   formData: FormData
 ): Promise<AdminsActionState> {
   const username = formData.get("username")?.toString().trim() ?? "";
+  const displayName = formData.get("displayName")?.toString().trim() ?? "";
   const contactEmail = formData.get("contactEmail")?.toString().trim() || null;
 
-  if (!username) {
-    return { error: "Username is required." };
+  if (!username || !displayName) {
+    return { error: "กรุณากรอกชื่อที่ใช้แสดงและชื่อผู้ใช้" };
   }
 
   const supabase = await createServerActionSupabaseClient();
@@ -47,14 +49,16 @@ export async function createAdminAction(
   try {
     const result = await createAdmin(supabase, {
       username,
+      displayName,
       contactEmail,
     });
     revalidatePath("/admin/admins");
     return {
-      notice: `Created "${result.username}". Temporary password: ${result.temporaryPassword} (shown once — relay it to them out of band).`,
+      notice: `สร้าง "${result.username}" เรียบร้อยแล้ว`,
+      temporaryPassword: result.temporaryPassword,
     };
   } catch (err) {
-    return { error: errorMessage(err, "Could not create the Admin account.") };
+    return { error: errorMessage(err, "ไม่สามารถสร้างบัญชีผู้ดูแลระบบได้") };
   }
 }
 
@@ -66,7 +70,7 @@ export async function updateAdminUsernameAction(
   const username = formData.get("username")?.toString().trim() ?? "";
 
   if (!adminId || !username) {
-    return { error: "Username is required." };
+    return { error: "กรุณากรอกชื่อผู้ใช้" };
   }
 
   const supabase = await createServerActionSupabaseClient();
@@ -74,9 +78,30 @@ export async function updateAdminUsernameAction(
   try {
     const updated = await updateAdminUsername(supabase, adminId, username);
     revalidatePath("/admin/admins");
-    return { notice: `Renamed to "${updated.username}".` };
+    return { notice: `เปลี่ยนชื่อผู้ใช้เป็น "${updated.username}" เรียบร้อยแล้ว` };
   } catch (err) {
-    return { error: errorMessage(err, "Could not rename the Admin account.") };
+    return { error: errorMessage(err, "ไม่สามารถเปลี่ยนชื่อผู้ใช้ได้") };
+  }
+}
+
+export async function updateAdminDetailsAction(
+  _prevState: AdminsActionState,
+  formData: FormData
+): Promise<AdminsActionState> {
+  const adminId = formData.get("adminId")?.toString() ?? "";
+  const username = formData.get("username")?.toString().trim() ?? "";
+  const displayName = formData.get("displayName")?.toString().trim() ?? "";
+
+  if (!adminId || !username || !displayName) return { error: "กรุณากรอกชื่อที่ใช้แสดงและชื่อผู้ใช้" };
+
+  const supabase = await createServerActionSupabaseClient();
+  try {
+    await updateAdminUsername(supabase, adminId, username);
+    await updateAdminDisplayName(supabase, adminId, displayName);
+    revalidatePath("/admin/admins");
+    return { notice: "บันทึกข้อมูลผู้ดูแลระบบแล้ว" };
+  } catch (err) {
+    return { error: errorMessage(err, "ไม่สามารถบันทึกข้อมูลผู้ดูแลระบบได้") };
   }
 }
 
@@ -87,7 +112,7 @@ export async function resetAdminPasswordAction(
   const adminId = formData.get("adminId")?.toString() ?? "";
 
   if (!adminId) {
-    return { error: "Missing Admin id." };
+    return { error: "ไม่พบรหัสผู้ดูแลระบบ" };
   }
 
   const supabase = await createServerActionSupabaseClient();
@@ -96,10 +121,11 @@ export async function resetAdminPasswordAction(
     const result = await resetAdminPassword(supabase, adminId);
     revalidatePath("/admin/admins");
     return {
-      notice: `New temporary password: ${result.temporaryPassword} (shown once — relay it to them out of band).`,
+      notice: "สร้างรหัสผ่านชั่วคราวใหม่แล้ว",
+      temporaryPassword: result.temporaryPassword,
     };
   } catch (err) {
-    return { error: errorMessage(err, "Could not reset the password.") };
+    return { error: errorMessage(err, "ไม่สามารถรีเซ็ตรหัสผ่านได้") };
   }
 }
 
@@ -111,7 +137,7 @@ export async function setAdminActiveAction(
   const isActive = formData.get("isActive")?.toString() === "true";
 
   if (!adminId) {
-    return { error: "Missing Admin id." };
+    return { error: "ไม่พบรหัสผู้ดูแลระบบ" };
   }
 
   const supabase = await createServerActionSupabaseClient();
@@ -119,35 +145,9 @@ export async function setAdminActiveAction(
   try {
     await setAdminActive(supabase, adminId, isActive);
     revalidatePath("/admin/admins");
-    return { notice: isActive ? "Account reactivated." : "Account deactivated." };
+    return { notice: isActive ? "เปิดใช้งานบัญชีอีกครั้งแล้ว" : "ปิดใช้งานบัญชีแล้ว" };
   } catch (err) {
-    return { error: errorMessage(err, "Could not update the account status.") };
-  }
-}
-
-export async function setAdminEmployeeLinkAction(
-  _prevState: AdminsActionState,
-  formData: FormData
-): Promise<AdminsActionState> {
-  const adminId = formData.get("adminId")?.toString() ?? "";
-  const employeeId = formData.get("employeeId")?.toString().trim() || null;
-
-  if (!adminId) {
-    return { error: "Missing Admin id." };
-  }
-
-  const supabase = await createServerActionSupabaseClient();
-
-  try {
-    await setAdminEmployeeLink(supabase, adminId, employeeId);
-    revalidatePath("/admin/admins");
-    return {
-      notice: employeeId
-        ? `Linked to Employee ${employeeId}.`
-        : "Employee link removed.",
-    };
-  } catch (err) {
-    return { error: errorMessage(err, "Could not update the Employee link.") };
+    return { error: errorMessage(err, "ไม่สามารถเปลี่ยนสถานะบัญชีได้") };
   }
 }
 
@@ -158,7 +158,7 @@ export async function deleteAdminAction(
   const adminId = formData.get("adminId")?.toString() ?? "";
 
   if (!adminId) {
-    return { error: "Missing Admin id." };
+    return { error: "ไม่พบรหัสผู้ดูแลระบบ" };
   }
 
   const supabase = await createServerActionSupabaseClient();
@@ -166,8 +166,8 @@ export async function deleteAdminAction(
   try {
     await deleteAdmin(supabase, adminId);
     revalidatePath("/admin/admins");
-    return { notice: "Account permanently deleted." };
+    return { notice: "ลบบัญชีถาวรเรียบร้อยแล้ว" };
   } catch (err) {
-    return { error: errorMessage(err, "Could not delete the Admin account.") };
+    return { error: errorMessage(err, "ไม่สามารถลบบัญชีผู้ดูแลระบบได้") };
   }
 }

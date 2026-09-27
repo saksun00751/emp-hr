@@ -52,7 +52,7 @@ is created with a seed script.
 
 ```bash
 npm run supabase:start   # if not already running
-npm run seed:owner -- --username=owner --password='Sup3r-Secret!' [--contact-email=owner@example.com]
+npm run seed:owner -- --username=owner --password='Sup3r-Secret!' [--display-name='System Owner'] [--contact-email=owner@example.com]
 ```
 
 Then visit `/login` (`npm run dev`) and sign in with that username +

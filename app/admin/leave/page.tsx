@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { getCurrentProfile } from "@/lib/auth";
 import { listPendingRequests, PermissionDeniedError } from "@/lib/leave";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
@@ -48,6 +50,9 @@ export default async function LeavePage() {
             อนุมัติจะหักโควตาวันลาคงเหลือของพนักงานโดยอัตโนมัติ
           </p>
         </div>
+        <Button variant="outline" nativeButton={false} render={<Link href="/admin/leave/types" />}>
+          ประเภทการลาและโควตา
+        </Button>
       </div>
 
       {requests.length === 0 ? (

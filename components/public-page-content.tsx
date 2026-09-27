@@ -23,14 +23,14 @@ import type { PageWithBlocks } from "@/lib/website-content";
 export function PublicPageContent({ page }: { page: PageWithBlocks | null }) {
   if (!page) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-6 py-24 text-center">
+      <main data-theme-content className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-6 py-24 text-center">
         <p className="text-zinc-600">This page isn&apos;t available yet.</p>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-16">
+    <main data-theme-content className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-16">
       <h1 className="text-3xl font-semibold text-zinc-900">{page.title}</h1>
 
       {page.blocks.length === 0 ? (

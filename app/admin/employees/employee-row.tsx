@@ -1,157 +1,126 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import type { Employee } from "@/lib/employees";
+import { useActionState, useEffect } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import type { Department } from "@/lib/departments";
+import type { Employee, EmploymentStatus } from "@/lib/employees";
+import type { ThaiProvince } from "@/lib/thai-addresses";
 import {
   deleteEmployeeAction,
-  updateEmployeeAction,
   type EmployeesActionState,
 } from "./actions";
+import { EditEmployeeDialog } from "./edit-employee-dialog";
 
 const initialState: EmployeesActionState = {};
 
-/**
- * Ticket 07: one row per Employee. `canUpdate`/`canDelete` are the current
- * caller's own grants (computed server-side in page.tsx via `canPerform`,
- * never re-derived here) — this only controls which controls are
- * *rendered*, a UX nicety. The real gate is `lib/employees.ts` +
- * `employees_update`/`_delete` RLS, which deny the underlying action
- * regardless of what this component shows, per user story 22 ("read-only
- * access is genuinely read-only, not all-or-nothing").
- */
+/** A directory row; editing is delegated to the grouped edit dialog. */
 export function EmployeeRow({
   employee,
+  departments,
   canUpdate,
   canDelete,
+  statusLabels,
+  thaiAddresses,
 }: {
   employee: Employee;
+  departments: Department[];
   canUpdate: boolean;
   canDelete: boolean;
+  statusLabels: Record<EmploymentStatus, string>;
+  thaiAddresses: ThaiProvince[];
 }) {
-  const [editing, setEditing] = useState(false);
-  const [updateState, updateAction, updatePending] = useActionState(
-    updateEmployeeAction,
-    initialState
-  );
   const [deleteState, deleteAction, deletePending] = useActionState(
     deleteEmployeeAction,
     initialState
   );
 
-  if (editing && canUpdate) {
-    return (
-      <li className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <form action={updateAction} className="flex flex-col gap-3">
-          <input type="hidden" name="id" value={employee.id} />
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium">Name</label>
-            <input
-              name="name"
-              defaultValue={employee.name}
-              required
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium">Position</label>
-            <input
-              name="position"
-              defaultValue={employee.position}
-              required
-              className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium">Email</label>
-            <input
-              name="email"
-              type="email"
-              defaultValue={employee.email ?? ""}
-              className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium">Phone</label>
-            <input
-              name="phone"
-              defaultValue={employee.phone ?? ""}
-              className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium">Start date</label>
-            <input
-              name="startDate"
-              type="date"
-              defaultValue={employee.start_date ?? ""}
-              className="rounded border border-black/[.15] px-3 py-2 dark:border-white/[.2] dark:bg-transparent"
-            />
-          </div>
-          {updateState.error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-              {updateState.error}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={updatePending}
-              className="rounded-full bg-foreground px-4 py-1.5 text-sm text-background disabled:opacity-60 dark:hover:bg-[#ccc]"
-            >
-              {updatePending ? "Saving..." : "Save"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              className="rounded-full border border-black/[.15] px-4 py-1.5 text-sm dark:border-white/[.2]"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </li>
-    );
-  }
+  useEffect(() => {
+    if (deleteState.notice) toast.success(deleteState.notice);
+    else if (deleteState.error) toast.error(deleteState.error);
+  }, [deleteState.notice, deleteState.error]);
 
   return (
-    <li className="group grid gap-4 px-5 py-4 transition hover:bg-slate-50 md:grid-cols-[1.4fr_1fr_1.5fr_auto] md:items-center dark:hover:bg-slate-800/50">
+    <li className="group grid gap-3 px-4 py-4 transition hover:bg-secondary/35 sm:px-5 md:grid-cols-[0.75fr_1.35fr_1fr_1fr_0.8fr_1.2fr_auto] md:items-center">
+      <div className="text-xs font-medium text-muted-foreground">
+        <span className="mr-2 text-[10px] font-semibold uppercase md:hidden">ID</span>
+        {employee.employeeCode}
+      </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2 md:block">
-        <span className="font-medium text-slate-800 dark:text-slate-100">{employee.name}</span>
-        <span className="text-sm text-slate-500 md:block md:mt-1">
-          {employee.position}
+        <span className="font-medium text-slate-800 dark:text-slate-100">
+          {employee.name}
         </span>
       </div>
-      <div className="text-xs text-slate-500">
-        {employee.email ?? "no email"} · {employee.phone ?? "no phone"} ·{" "}
-        {employee.start_date ?? "no start date"}
+      <div className="text-sm text-slate-600 dark:text-slate-300">
+        <span className="mr-2 text-[10px] font-semibold uppercase text-muted-foreground md:hidden">แผนก</span>
+        {employee.departmentName ?? "ไม่มีแผนก"}
       </div>
-      {deleteState.error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {deleteState.error}
-        </p>
-      )}
+      <div className="text-sm text-slate-600 dark:text-slate-300">
+        <span className="mr-2 text-[10px] font-semibold uppercase text-muted-foreground md:hidden">ตำแหน่ง</span>
+        {employee.position}
+      </div>
+      <div className="text-xs text-slate-500">
+        <span className="mr-2 text-[10px] font-semibold uppercase text-muted-foreground md:hidden">สถานะ</span>
+        {statusLabels[employee.status]}
+      </div>
+      <div className="text-xs text-slate-500">
+        <span className="mr-2 text-[10px] font-semibold uppercase text-muted-foreground md:hidden">เบอร์โทรศัพท์</span>
+        {employee.phone ?? "ไม่มีเบอร์โทรศัพท์"}
+      </div>
+
       {(canUpdate || canDelete) && (
         <div className="flex gap-2 md:justify-end">
           {canUpdate && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-white dark:border-slate-700 dark:hover:bg-slate-900"
-            >
-              Edit
-            </button>
+            <EditEmployeeDialog
+              employee={employee}
+              departments={departments}
+              statusLabels={statusLabels}
+              thaiAddresses={thaiAddresses}
+            />
           )}
+
           {canDelete && (
-            <form action={deleteAction}>
-              <input type="hidden" name="id" value={employee.id} />
-              <button
-                type="submit"
-                disabled={deletePending}
-                className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 disabled:opacity-60 dark:border-red-900/50 dark:text-red-400"
+            <AlertDialog>
+              <AlertDialogTrigger
+                render={<Button type="button" variant="destructive" size="sm" />}
               >
-                {deletePending ? "Deleting..." : "Delete"}
-              </button>
-            </form>
+                ลบ
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>ลบข้อมูล {employee.name}?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    ข้อมูลพนักงานและข้อมูลการจ้างงานที่เกี่ยวข้องจะถูกลบ การดำเนินการนี้ไม่สามารถย้อนกลับได้
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+                  <form action={deleteAction}>
+                    <Input type="hidden" name="personId" value={employee.id} />
+                    <Input type="hidden" name="employmentId" value={employee.employmentId} />
+                    <Button
+                      type="submit"
+                      disabled={deletePending}
+                      variant="destructive"
+                      className="w-full"
+                    >
+                      {deletePending ? "กำลังลบ..." : "ยืนยันการลบ"}
+                    </Button>
+                  </form>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
       )}

@@ -15,7 +15,7 @@ export function LoginForm() {
     <form action={action} className="flex w-full max-w-sm flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Label htmlFor="username">
-          Username
+          ชื่อผู้ใช้
         </Label>
         <Input
           id="username"
@@ -29,7 +29,7 @@ export function LoginForm() {
 
       <div className="flex flex-col gap-1">
         <Label htmlFor="password">
-          Password
+          รหัสผ่าน
         </Label>
         <Input
           id="password"
@@ -53,7 +53,7 @@ export function LoginForm() {
         size="lg"
         className="mt-2 h-12 w-full shadow-sm"
       >
-        {pending ? "Signing in..." : "Sign in"}
+        {pending ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}
       </Button>
     </form>
   );

@@ -48,7 +48,7 @@ async function seedEmployeeWithWorksite() {
   });
 
   const token = await signEmployeeAppAccessToken(person.id);
-  return { personId: person.id as string, token };
+  return { personId: person.id as string, token, worksiteId: worksite.id as string };
 }
 
 function authedRequest(url: string, token: string, init: RequestInit = {}): Request {
@@ -68,9 +68,9 @@ function jsonBody(body: unknown, token: string): Request {
 
 describe("POST /api/employee-app/attendance/clock-in", () => {
   it("returns 201 on success", async () => {
-    const { token } = await seedEmployeeWithWorksite();
+    const { token, worksiteId } = await seedEmployeeWithWorksite();
 
-    const response = await clockInRoute(jsonBody(BANGKOK_OFFICE, token));
+    const response = await clockInRoute(jsonBody({ ...BANGKOK_OFFICE, worksite_id: worksiteId }, token));
 
     expect(response.status).toBe(201);
     const { data } = await response.json();
@@ -118,20 +118,20 @@ describe("POST /api/employee-app/attendance/clock-in", () => {
 
     expect(response.status).toBe(422);
     const { error } = await response.json();
-    expect(error.code).toBe("no_home_worksite");
+    expect(error.code).toBe("worksite_required");
   });
 });
 
 describe("POST /api/employee-app/attendance/clock-out", () => {
   it("closes the open record", async () => {
-    const { token } = await seedEmployeeWithWorksite();
-    await clockInRoute(jsonBody(BANGKOK_OFFICE, token));
+    const { token, worksiteId } = await seedEmployeeWithWorksite();
+    await clockInRoute(jsonBody({ ...BANGKOK_OFFICE, worksite_id: worksiteId }, token));
 
     const response = await clockOutRoute(
       authedRequest("http://localhost/api/employee-app/attendance/clock-out", token, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(BANGKOK_OFFICE),
+        body: JSON.stringify({ ...BANGKOK_OFFICE, worksite_id: worksiteId }),
       })
     );
 
@@ -143,8 +143,8 @@ describe("POST /api/employee-app/attendance/clock-out", () => {
 
 describe("GET /api/employee-app/attendance/today", () => {
   it("reflects clocked_in status after a clock-in", async () => {
-    const { token } = await seedEmployeeWithWorksite();
-    await clockInRoute(jsonBody(BANGKOK_OFFICE, token));
+    const { token, worksiteId } = await seedEmployeeWithWorksite();
+    await clockInRoute(jsonBody({ ...BANGKOK_OFFICE, worksite_id: worksiteId }, token));
 
     const response = await todayRoute(
       authedRequest("http://localhost/api/employee-app/attendance/today", token)
@@ -158,13 +158,13 @@ describe("GET /api/employee-app/attendance/today", () => {
 
 describe("GET /api/employee-app/attendance/history", () => {
   it("includes a completed clock-in/out pair", async () => {
-    const { token } = await seedEmployeeWithWorksite();
-    await clockInRoute(jsonBody(BANGKOK_OFFICE, token));
+    const { token, worksiteId } = await seedEmployeeWithWorksite();
+    await clockInRoute(jsonBody({ ...BANGKOK_OFFICE, worksite_id: worksiteId }, token));
     await clockOutRoute(
       authedRequest("http://localhost/api/employee-app/attendance/clock-out", token, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(BANGKOK_OFFICE),
+        body: JSON.stringify({ ...BANGKOK_OFFICE, worksite_id: worksiteId }),
       })
     );
 

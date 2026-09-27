@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission as requireResourcePermission } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
+import type { SiteThemePreset } from "./site-theme";
 
 export { PermissionDeniedError } from "./permissions";
 
@@ -38,14 +39,16 @@ export { PermissionDeniedError } from "./permissions";
 export interface CompanySettings {
   id: number;
   company_name: string;
+  site_title: string;
   logo_url: string | null;
   theme_primary_color: string;
   theme_secondary_color: string;
+  theme_preset: SiteThemePreset;
   updated_at: string;
 }
 
 const COMPANY_SETTINGS_COLUMNS =
-  "id, company_name, logo_url, theme_primary_color, theme_secondary_color, updated_at";
+  "id, company_name, site_title, logo_url, theme_primary_color, theme_secondary_color, theme_preset, updated_at";
 
 function requirePermission(supabase: SupabaseClient, action: "read" | "update") {
   return requireResourcePermission(supabase, "company_settings", action);
@@ -78,9 +81,11 @@ export async function getCompanySettings(
 
 export interface UpdateCompanySettingsInput {
   companyName?: string;
+  siteTitle?: string;
   logoUrl?: string | null;
   themePrimaryColor?: string;
   themeSecondaryColor?: string;
+  themePreset?: SiteThemePreset;
 }
 
 /**
@@ -115,11 +120,13 @@ export async function updateCompanySettings(
 
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (input.companyName !== undefined) update.company_name = input.companyName;
+  if (input.siteTitle !== undefined) update.site_title = input.siteTitle;
   if (input.logoUrl !== undefined) update.logo_url = input.logoUrl;
   if (input.themePrimaryColor !== undefined)
     update.theme_primary_color = input.themePrimaryColor;
   if (input.themeSecondaryColor !== undefined)
     update.theme_secondary_color = input.themeSecondaryColor;
+  if (input.themePreset !== undefined) update.theme_preset = input.themePreset;
 
   const serviceRole = createServiceRoleSupabaseClient();
   const { data, error } = await serviceRole
@@ -134,4 +141,43 @@ export async function updateCompanySettings(
   }
 
   return data as CompanySettings;
+}
+
+/** Public, non-sensitive branding used by the root layout and signed-out pages. */
+export async function getPublicSiteSettings(): Promise<
+  Pick<CompanySettings, "company_name" | "site_title" | "logo_url" | "theme_preset">
+> {
+  const serviceRole = createServiceRoleSupabaseClient();
+  const { data, error } = await serviceRole
+    .from("company_settings")
+    .select("company_name, site_title, logo_url, theme_preset")
+    .eq("id", 1)
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+const LOGO_MIME_EXTENSIONS: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/svg+xml": "svg",
+};
+
+export async function uploadCompanyLogo(supabase: SupabaseClient, file: File): Promise<string> {
+  await requirePermission(supabase, "update");
+  const extension = LOGO_MIME_EXTENSIONS[file.type];
+  if (!extension) throw new Error("รองรับโลโก้ไฟล์ PNG, JPG, WEBP หรือ SVG เท่านั้น");
+  if (file.size > 2 * 1024 * 1024) throw new Error("ไฟล์โลโก้ต้องมีขนาดไม่เกิน 2 MB");
+
+  const path = `logos/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+  const serviceRole = createServiceRoleSupabaseClient();
+  const { error } = await serviceRole.storage.from("site-branding").upload(path, file, {
+    contentType: file.type,
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (error) throw new Error(`ไม่สามารถอัปโหลดโลโก้ได้: ${error.message}`);
+  return serviceRole.storage.from("site-branding").getPublicUrl(path).data.publicUrl;
 }

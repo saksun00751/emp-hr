@@ -91,6 +91,21 @@ _Avoid_: Fuel Records Permission
 The `fuel_records` permission-matrix resource governing Fuel Issues and per-vehicle fuel history.
 _Avoid_: Fuel Stock Permission
 
+**Expense Category**:
+An admin-managed category of expense (หมวดค่าใช้จ่าย, e.g. ค่าเดินทาง, ค่าอาหาร) shown in the Employee App's expense form. Ordered by `sort_order`, deactivated to hide it from the app, and hard-deleted only while no Expense Claim uses it. Governed by the `expenses` permission-matrix resource.
+
+**Expense Claim**:
+An Employee's request, made in the Employee App (เบิกค่าใช้จ่าย), to be reimbursed for money already spent — there are no advances. Carries an Expense Category, the expense date (not in the future), a required amount in baht (> 0), a description and 1–6 photos (at least one receipt is required); idempotent on a client request id. Status runs pending → approved | rejected (back office decides; a rejection needs a reason the Employee sees) or cancelled (by the Employee, only while pending).
+_Avoid_: Advance, cash advance
+
+**Repair Type**:
+An admin-managed category of repair (ประเภทการซ่อม, e.g. รถประจำตัว, เครื่องจักร) shown as a chip in the Employee App. A type with `requires_vehicle` makes the Employee pick a company Vehicle instead of typing the item. Types are ordered by `sort_order`, deactivated to hide them from the app, and hard-deleted only while no Repair Request uses them. Governed by the `repairs` permission-matrix resource.
+_Avoid_: Repair category
+
+**Repair Request**:
+An Employee's request, made in the Employee App (แจ้งซ่อม), for the company to approve the cost of a repair — an expense approval like a Leave Request, not a repair-shop job. Carries a Repair Type, the equipment (a company Vehicle or a typed name), a report date (not in the future), a required cost in baht (> 0), a description and up to 6 photos (quotes, damage); idempotent on a client request id. Status runs pending → approved | rejected (back office decides; a rejection needs a reason the Employee sees) or cancelled (by the Employee, only while pending). Nothing tracks who performs the repair or its progress.
+_Avoid_: Ticket, work order, repair job
+
 **Worksite**:
 A named site location (ไซต์งาน) an Owner/Admin defines for Clock In/Out geofencing. Stored as lat/lng parsed from an admin-supplied Google Maps URL (only the `@lat,lng,zoom` link format is accepted) plus a radius in meters (10–5000) and a per-Worksite `enforce_radius` toggle. A permission-matrix resource (`worksites`) independent from Employees/Departments. Retiring one sets `is_active = false`; it is never hard-deleted.
 _Avoid_: Site, Location (ambiguous with the Thai address fields on Employee)

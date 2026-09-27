@@ -107,7 +107,7 @@ describe("setThemePreference", () => {
     const supabase = createServerSupabaseClient();
 
     await expect(setThemePreference(supabase, "dark")).rejects.toThrow(
-      "Not signed in."
+      "ยังไม่ได้เข้าสู่ระบบ"
     );
   });
 });

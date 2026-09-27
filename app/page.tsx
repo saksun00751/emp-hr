@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 export const metadata = {
-  title: "Home - Emp-HR",
+  title: "หน้าแรก",
 };
 
 /**

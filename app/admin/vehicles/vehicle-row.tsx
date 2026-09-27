@@ -181,7 +181,11 @@ export function VehicleRow({
           <Input type="hidden" name="vehicleId" value={vehicle.id} />
           <div className="flex flex-1 flex-col gap-1">
             <Label>พนักงานที่ใช้อยู่</Label>
-            <NativeSelect name="employeeId" defaultValue={vehicle.assignedEmployeeId ?? ""}>
+            <NativeSelect
+              key={vehicle.assignedEmployeeId ?? ""}
+              name="employeeId"
+              defaultValue={vehicle.assignedEmployeeId ?? ""}
+            >
               <NativeSelectOption value="">ไม่ผูกกับพนักงาน (รถว่าง)</NativeSelectOption>
               {employees.map((employee) => (
                 <NativeSelectOption key={employee.id} value={employee.id}>
