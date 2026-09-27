@@ -87,6 +87,13 @@ export async function signInWithUsername(
   });
 
   if (error || !data.session || !data.user) {
+    console.error("Supabase password sign-in failed", {
+      code: error?.code ?? null,
+      status: error?.status ?? null,
+      message: error?.message ?? "Auth response did not include a session and user",
+      hasSession: Boolean(data.session),
+      hasUser: Boolean(data.user),
+    });
     throw new Error(GENERIC_LOGIN_ERROR);
   }
 
