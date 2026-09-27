@@ -20,10 +20,10 @@ function makeProfile(overrides: Partial<Profile>): Profile {
   return {
     id: adminId,
     username: "someone",
+    display_name: "Someone",
     role: "admin",
     contact_email: null,
     must_change_password: false,
-    employee_id: null,
     is_active: true,
     theme_preference: null,
     ...overrides,

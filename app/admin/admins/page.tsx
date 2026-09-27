@@ -3,10 +3,11 @@ import { getCurrentProfile } from "@/lib/auth";
 import { listAdmins } from "@/lib/admins";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CreateAdminForm } from "./create-admin-form";
-import { AdminRow } from "./admin-row";
+import { AdminDirectory } from "./admin-directory";
+import { ShieldUser } from "lucide-react";
 
 export const metadata = {
-  title: "Manage Admins - Emp-HR",
+  title: "จัดการผู้ดูแลระบบ",
 };
 
 /**
@@ -32,27 +33,27 @@ export default async function AdminsPage() {
   const admins = await listAdmins(supabase);
 
   return (
-    <div className="flex flex-1 flex-col gap-7 px-5 py-7 lg:px-8 lg:py-9">
-      <div className="flex flex-col gap-2 border-b border-slate-200 pb-6 dark:border-slate-800">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600 dark:text-blue-400">Access control</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Admin accounts</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Create accounts, manage status and connect administrators to employee records.
-        </p>
+    <div className="admin-page">
+      <div className="admin-page-header">
+        <div className="flex flex-col gap-2">
+          <p className="admin-eyebrow">การควบคุมการเข้าถึง</p>
+          <h1 className="text-3xl font-semibold tracking-tight">บัญชีผู้ดูแลระบบ</h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            สร้างบัญชีและจัดการสถานะผู้ดูแลระบบโดยแยกจากข้อมูลพนักงาน
+          </p>
+        </div>
+        {admins.length > 0 && <CreateAdminForm />}
       </div>
 
-      <CreateAdminForm />
-
       {admins.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          No Admin accounts yet.
-        </p>
+        <div className="flex flex-col items-center rounded-2xl border border-dashed border-primary/25 px-5 py-16 text-center">
+          <span className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><ShieldUser aria-hidden="true" /></span>
+          <h2 className="font-semibold">ยังไม่มีผู้ดูแลระบบ</h2>
+          <p className="mt-1 max-w-md text-sm text-muted-foreground">สร้างบัญชีเพื่อมอบหมายให้บุคคลอื่นช่วยดูแลข้อมูลในระบบ</p>
+          <div className="mt-5"><CreateAdminForm /></div>
+        </div>
       ) : (
-        <ul className="grid gap-4 xl:grid-cols-2">
-          {admins.map((admin) => (
-            <AdminRow key={admin.id} admin={admin} />
-          ))}
-        </ul>
+        <AdminDirectory admins={admins} />
       )}
     </div>
   );

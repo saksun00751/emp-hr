@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SignJWT } from "jose";
 import {
+  EMPLOYEE_APP_JWT_AUDIENCE,
+  EMPLOYEE_APP_JWT_ISSUER,
   EmployeeAppAuthError,
   requireEmployeeApp,
   signEmployeeAppAccessToken,
@@ -46,8 +48,8 @@ describe("signEmployeeAppAccessToken / requireEmployeeApp", () => {
     const token = await new SignJWT({})
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(PERSON_ID)
-      .setIssuer("emp-hr")
-      .setAudience("emp-app")
+      .setIssuer(EMPLOYEE_APP_JWT_ISSUER)
+      .setAudience(EMPLOYEE_APP_JWT_AUDIENCE)
       .setIssuedAt()
       .setExpirationTime("30m")
       .sign(wrongSecret);
@@ -62,8 +64,8 @@ describe("signEmployeeAppAccessToken / requireEmployeeApp", () => {
     const token = await new SignJWT({})
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(PERSON_ID)
-      .setIssuer("emp-hr")
-      .setAudience("emp-app")
+      .setIssuer(EMPLOYEE_APP_JWT_ISSUER)
+      .setAudience(EMPLOYEE_APP_JWT_AUDIENCE)
       .setIssuedAt(Math.floor(Date.now() / 1000) - 3600)
       .setExpirationTime(Math.floor(Date.now() / 1000) - 1800)
       .sign(secret);
@@ -78,7 +80,7 @@ describe("signEmployeeAppAccessToken / requireEmployeeApp", () => {
     const token = await new SignJWT({})
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(PERSON_ID)
-      .setIssuer("emp-hr")
+      .setIssuer(EMPLOYEE_APP_JWT_ISSUER)
       .setAudience("some-other-app")
       .setIssuedAt()
       .setExpirationTime("30m")
@@ -94,8 +96,8 @@ describe("signEmployeeAppAccessToken / requireEmployeeApp", () => {
     const token = await new SignJWT({})
       .setProtectedHeader({ alg: "HS256" })
       .setSubject("not-a-uuid")
-      .setIssuer("emp-hr")
-      .setAudience("emp-app")
+      .setIssuer(EMPLOYEE_APP_JWT_ISSUER)
+      .setAudience(EMPLOYEE_APP_JWT_AUDIENCE)
       .setIssuedAt()
       .setExpirationTime("30m")
       .sign(secret);

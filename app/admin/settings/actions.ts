@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { updateCompanySettings } from "@/lib/company-settings";
+import { updateCompanySettings, uploadCompanyLogo } from "@/lib/company-settings";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
+import { isSiteThemePreset } from "@/lib/site-theme";
 
 /**
  * Ticket 10: the single Server Action behind the /admin/settings edit
@@ -25,30 +26,37 @@ export async function updateCompanySettingsAction(
   formData: FormData
 ): Promise<UpdateCompanySettingsFormState> {
   const companyName = formData.get("companyName")?.toString() ?? "";
-  const logoUrl = formData.get("logoUrl")?.toString() ?? "";
-  const themePrimaryColor = formData.get("themePrimaryColor")?.toString() ?? "";
-  const themeSecondaryColor =
-    formData.get("themeSecondaryColor")?.toString() ?? "";
+  const siteTitle = formData.get("siteTitle")?.toString() ?? "";
+  const logo = formData.get("logo");
+  const themePreset = formData.get("themePreset")?.toString() ?? "";
 
   if (!companyName.trim()) {
-    return { error: "Company name is required." };
+    return { error: "กรุณากรอกชื่อเว็บไซต์" };
   }
+  if (!siteTitle.trim()) {
+    return { error: "กรุณากรอก Title เว็บไซต์" };
+  }
+  if (!isSiteThemePreset(themePreset)) return { error: "กรุณาเลือกธีม" };
 
   const supabase = await createServerActionSupabaseClient();
 
   try {
+    const logoUrl = logo instanceof File && logo.size > 0
+      ? await uploadCompanyLogo(supabase, logo)
+      : undefined;
     await updateCompanySettings(supabase, {
       companyName: companyName.trim(),
-      logoUrl: logoUrl.trim() ? logoUrl.trim() : null,
-      themePrimaryColor: themePrimaryColor.trim(),
-      themeSecondaryColor: themeSecondaryColor.trim(),
+      siteTitle: siteTitle.trim(),
+      logoUrl,
+      themePreset,
     });
     revalidatePath("/admin/settings");
+    revalidatePath("/", "layout");
     return { success: true };
   } catch (err) {
     return {
       error:
-        err instanceof Error ? err.message : "Could not update Company Settings.",
+        err instanceof Error ? err.message : "ไม่สามารถอัปเดตตั้งค่าเว็บไซต์ได้",
     };
   }
 }

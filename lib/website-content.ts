@@ -260,7 +260,7 @@ export async function updateContentBlock(
   }
 
   if (!data) {
-    throw new Error("Content block not found.");
+    throw new Error("ไม่พบเนื้อหาส่วนนี้");
   }
 
   return data as ContentBlock;

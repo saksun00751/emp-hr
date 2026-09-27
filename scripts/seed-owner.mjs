@@ -7,7 +7,7 @@
 // so you can actually log in and see the admin panel shell.
 //
 // Usage (see README.md):
-//   npm run seed:owner -- --username=owner --password='Sup3r-Secret!' [--contact-email=owner@example.com]
+//   npm run seed:owner -- --username=owner --password='Sup3r-Secret!' [--display-name='System Owner'] [--contact-email=owner@example.com]
 //
 // Requires `supabase start` to already be running and `.env.local`
 // populated (same prerequisites as `npm test`).
@@ -39,11 +39,12 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const username = args.username;
   const password = args.password;
+  const displayName = args["display-name"]?.trim() || username;
   const contactEmail = args["contact-email"] ?? null;
 
   if (!username || !password) {
     console.error(
-      "Usage: npm run seed:owner -- --username=<username> --password=<password> [--contact-email=<email>]"
+      "Usage: npm run seed:owner -- --username=<username> --password=<password> [--display-name=<name>] [--contact-email=<email>]"
     );
     process.exitCode = 1;
     return;
@@ -84,6 +85,7 @@ async function main() {
   const { error: profileError } = await admin.from("profiles").insert({
     id: userData.user.id,
     username: username.toLowerCase(),
+    display_name: displayName,
     role: "owner",
     contact_email: contactEmail,
   });

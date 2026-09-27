@@ -4,7 +4,7 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { ChangePasswordForm } from "./change-password-form";
 
 export const metadata = {
-  title: "Set a new password - Emp-HR",
+  title: "ตั้งรหัสผ่านใหม่",
 };
 
 /**
@@ -27,13 +27,12 @@ export default async function ChangePasswordPage() {
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-12 dark:bg-black">
-      <div className="flex w-full max-w-sm flex-col gap-6 rounded-lg border border-black/[.1] bg-white p-6 dark:border-white/[.15] dark:bg-zinc-900">
+    <div data-theme-content className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-12 dark:bg-black">
+      <div className="flex w-full max-w-sm flex-col gap-6 rounded-xl bg-popover p-6 text-popover-foreground shadow-sm ring-1 ring-foreground/10">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold">Set a new password</h1>
+          <h1 className="text-2xl font-semibold">ตั้งรหัสผ่านใหม่</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Your account has a temporary password. Choose a new password to
-            continue to the admin panel.
+            บัญชีของคุณใช้รหัสผ่านชั่วคราวอยู่ กรุณาตั้งรหัสผ่านใหม่เพื่อเข้าใช้งานระบบผู้ดูแล
           </p>
         </div>
         <ChangePasswordForm />

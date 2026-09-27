@@ -45,7 +45,7 @@ export async function setThemePreference(
   const profile = await getCurrentProfile(supabase);
 
   if (!profile) {
-    throw new Error("Not signed in.");
+    throw new Error("ยังไม่ได้เข้าสู่ระบบ");
   }
 
   const admin = createServiceRoleSupabaseClient();

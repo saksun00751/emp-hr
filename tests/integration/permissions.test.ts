@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { NotOwnerError } from "@/lib/admins";
 import {
+  assignPermissionPreset,
+  createPermissionPreset,
   getOwnGrants,
   hasPermission,
   listPermissionMatrix,
   setPermissionGrant,
+  setPermissionPresetGrant,
 } from "@/lib/permissions";
 import { signInWithUsername, usernameToSyntheticEmail } from "@/lib/auth";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
@@ -256,6 +259,27 @@ describe("setPermissionGrant / listPermissionMatrix", () => {
       .eq("admin_id", otherOwnerId)
       .maybeSingle();
     expect(check).toBeNull();
+  });
+});
+
+describe("Permission Presets", () => {
+  it("assigns a reusable preset and propagates later preset changes", async () => {
+    const ownerClient = await seedOwnerSession();
+    const adminUsername = uniqueUsername("preset-admin");
+    const adminId = await seedAdmin(adminUsername, "Admin-Password-1");
+    const preset = await createPermissionPreset(ownerClient, uniqueUsername("ฝ่ายทดสอบ"), "ชุดสิทธิ์สำหรับ integration test");
+
+    await setPermissionPresetGrant(ownerClient, preset.id, "employees", "read", true);
+    await assignPermissionPreset(ownerClient, adminId, preset.id);
+
+    const adminClient = await signInAs(adminUsername, "Admin-Password-1");
+    let grants = await getOwnGrants(adminClient);
+    expect(hasPermission(adminId, "employees", "read", grants)).toBe(true);
+    expect(hasPermission(adminId, "employees", "delete", grants)).toBe(false);
+
+    await setPermissionPresetGrant(ownerClient, preset.id, "employees", "delete", true);
+    grants = await getOwnGrants(adminClient);
+    expect(hasPermission(adminId, "employees", "delete", grants)).toBe(true);
   });
 });
 

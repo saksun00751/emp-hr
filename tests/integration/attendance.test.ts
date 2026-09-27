@@ -70,50 +70,50 @@ async function seedEmployeeWithWorksite(
 }
 
 describe("clockIn", () => {
-  it("succeeds inside the Home Worksite's radius", async () => {
-    const { personId } = await seedEmployeeWithWorksite();
+  it("succeeds inside the selected Worksite's radius", async () => {
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
 
-    const record = await clockIn(personId, BANGKOK_OFFICE);
+    const record = await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
 
     expect(record.clockInAt).toEqual(expect.any(String));
     expect(record.clockOutAt).toBeNull();
   });
 
-  it("includes the Home Worksite's id and name on the record", async () => {
+  it("includes the selected Worksite's id and name on the record", async () => {
     const { personId, worksiteId } = await seedEmployeeWithWorksite();
 
-    const record = await clockIn(personId, BANGKOK_OFFICE);
+    const record = await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
 
     expect(record.worksiteId).toBe(worksiteId);
     expect(record.worksiteName.length).toBeGreaterThan(0);
   });
 
-  it("rejects with no_home_worksite when the Employee has none assigned", async () => {
-    const { personId } = await seedEmployeeWithWorksite({ noWorksite: true });
+  it("rejects with worksite_required when no Worksite is selected", async () => {
+    const { personId, worksiteId } = await seedEmployeeWithWorksite({ noWorksite: true });
 
-    await expect(clockIn(personId, BANGKOK_OFFICE)).rejects.toMatchObject({
-      code: "no_home_worksite",
+    await expect(clockIn(personId, BANGKOK_OFFICE, null, worksiteId)).rejects.toMatchObject({
+      code: "worksite_required",
     });
   });
 
   it("rejects with out_of_radius when outside the radius and enforce_radius is true", async () => {
-    const { personId } = await seedEmployeeWithWorksite({ radiusMeters: 100, enforceRadius: true });
+    const { personId, worksiteId } = await seedEmployeeWithWorksite({ radiusMeters: 100, enforceRadius: true });
 
-    await expect(clockIn(personId, FAR_AWAY)).rejects.toMatchObject({
+    await expect(clockIn(personId, FAR_AWAY, null, worksiteId)).rejects.toMatchObject({
       code: "out_of_radius",
     });
   });
 
   it("includes the distance in the out_of_radius error message", async () => {
-    const { personId } = await seedEmployeeWithWorksite({ radiusMeters: 100, enforceRadius: true });
+    const { personId, worksiteId } = await seedEmployeeWithWorksite({ radiusMeters: 100, enforceRadius: true });
 
-    await expect(clockIn(personId, FAR_AWAY)).rejects.toThrow(/เมตร/);
+    await expect(clockIn(personId, FAR_AWAY, null, worksiteId)).rejects.toThrow(/เมตร/);
   });
 
   it("accepts (but flags) an out-of-radius clock-in when enforce_radius is false", async () => {
-    const { personId } = await seedEmployeeWithWorksite({ radiusMeters: 100, enforceRadius: false });
+    const { personId, worksiteId } = await seedEmployeeWithWorksite({ radiusMeters: 100, enforceRadius: false });
 
-    const record = await clockIn(personId, FAR_AWAY);
+    const record = await clockIn(personId, FAR_AWAY, null, worksiteId);
 
     expect(record.clockInAt).toEqual(expect.any(String));
 
@@ -127,20 +127,20 @@ describe("clockIn", () => {
   });
 
   it("rejects a second clock-in while one is already open", async () => {
-    const { personId } = await seedEmployeeWithWorksite();
-    await clockIn(personId, BANGKOK_OFFICE);
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
+    await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
 
-    await expect(clockIn(personId, BANGKOK_OFFICE)).rejects.toMatchObject({
+    await expect(clockIn(personId, BANGKOK_OFFICE, null, worksiteId)).rejects.toMatchObject({
       code: "already_clocked_in",
     });
   });
 
   it("allows a new clock-in after the previous one is clocked out", async () => {
-    const { personId } = await seedEmployeeWithWorksite();
-    await clockIn(personId, BANGKOK_OFFICE);
-    await clockOut(personId, BANGKOK_OFFICE);
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
+    await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
+    await clockOut(personId, BANGKOK_OFFICE, null, worksiteId);
 
-    await expect(clockIn(personId, BANGKOK_OFFICE)).resolves.toMatchObject({
+    await expect(clockIn(personId, BANGKOK_OFFICE, null, worksiteId)).resolves.toMatchObject({
       clockOutAt: null,
     });
   });
@@ -148,28 +148,28 @@ describe("clockIn", () => {
 
 describe("clockOut", () => {
   it("closes the open record", async () => {
-    const { personId } = await seedEmployeeWithWorksite();
-    const opened = await clockIn(personId, BANGKOK_OFFICE);
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
+    const opened = await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
 
-    const closed = await clockOut(personId, BANGKOK_OFFICE);
+    const closed = await clockOut(personId, BANGKOK_OFFICE, null, worksiteId);
 
     expect(closed.id).toBe(opened.id);
     expect(closed.clockOutAt).toEqual(expect.any(String));
   });
 
   it("rejects with not_clocked_in when there is no open record", async () => {
-    const { personId } = await seedEmployeeWithWorksite();
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
 
-    await expect(clockOut(personId, BANGKOK_OFFICE)).rejects.toMatchObject({
+    await expect(clockOut(personId, BANGKOK_OFFICE, null, worksiteId)).rejects.toMatchObject({
       code: "not_clocked_in",
     });
   });
 
   it("rejects with out_of_radius when outside the radius and enforce_radius is true", async () => {
-    const { personId } = await seedEmployeeWithWorksite({ radiusMeters: 100, enforceRadius: true });
-    await clockIn(personId, BANGKOK_OFFICE);
+    const { personId, worksiteId } = await seedEmployeeWithWorksite({ radiusMeters: 100, enforceRadius: true });
+    await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
 
-    await expect(clockOut(personId, FAR_AWAY)).rejects.toMatchObject({
+    await expect(clockOut(personId, FAR_AWAY, null, worksiteId)).rejects.toMatchObject({
       code: "out_of_radius",
     });
   });
@@ -185,8 +185,8 @@ describe("getTodayStatus", () => {
   });
 
   it("reports clocked_in after a clock-in", async () => {
-    const { personId } = await seedEmployeeWithWorksite();
-    await clockIn(personId, BANGKOK_OFFICE);
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
+    await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
 
     await expect(getTodayStatus(personId)).resolves.toMatchObject({
       status: "clocked_in",
@@ -194,9 +194,9 @@ describe("getTodayStatus", () => {
   });
 
   it("reports clocked_out after a clock-out", async () => {
-    const { personId } = await seedEmployeeWithWorksite();
-    await clockIn(personId, BANGKOK_OFFICE);
-    await clockOut(personId, BANGKOK_OFFICE);
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
+    await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
+    await clockOut(personId, BANGKOK_OFFICE, null, worksiteId);
 
     await expect(getTodayStatus(personId)).resolves.toMatchObject({
       status: "clocked_out",
@@ -206,9 +206,9 @@ describe("getTodayStatus", () => {
 
 describe("getHistory", () => {
   it("includes past clock-in/out records", async () => {
-    const { personId } = await seedEmployeeWithWorksite();
-    const record = await clockIn(personId, BANGKOK_OFFICE);
-    await clockOut(personId, BANGKOK_OFFICE);
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
+    const record = await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
+    await clockOut(personId, BANGKOK_OFFICE, null, worksiteId);
 
     const history = await getHistory(personId);
 

@@ -92,6 +92,32 @@ async function issueSession(
 }
 
 /**
+ * Signs in an employee who was already identified by a trusted channel (a linked LINE account), applying the
+ * same gates as a password login: not anonymized and `probation`/`active` employment. Same generic failure.
+ */
+export async function loginVerifiedPerson(personId: string): Promise<EmployeeAppTokens> {
+  const admin = createServiceRoleSupabaseClient();
+  const { data: person, error } = await admin
+    .from("people")
+    .select("id, app_must_change_password")
+    .eq("id", personId)
+    .is("anonymized_at", null)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!person) throw new EmployeeAuthError("invalid_credentials");
+
+  const { data: employment, error: employmentError } = await admin
+    .from("employments")
+    .select("status")
+    .eq("person_id", personId)
+    .maybeSingle();
+  if (employmentError) throw new Error(employmentError.message);
+  if (!employment || !["probation", "active"].includes(employment.status)) throw new EmployeeAuthError("invalid_credentials");
+
+  return issueSession(person.id, person.app_must_change_password ?? true);
+}
+
+/**
  * Employee App login: phone + password against the Employee App Credential,
  * gated on `probation`/`active` employment. Returns a fresh access + refresh
  * token pair on success.

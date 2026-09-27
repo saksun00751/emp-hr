@@ -35,7 +35,7 @@ export async function setThemeAction(
   const preference = formData.get("preference")?.toString() ?? "";
 
   if (!isThemePreference(preference)) {
-    return { error: "Invalid theme preference." };
+    return { error: "ค่าธีมที่เลือกไม่ถูกต้อง" };
   }
 
   const supabase = await createServerActionSupabaseClient();
@@ -47,7 +47,7 @@ export async function setThemeAction(
   } catch (err) {
     return {
       error:
-        err instanceof Error ? err.message : "Could not update your theme.",
+        err instanceof Error ? err.message : "ไม่สามารถอัปเดตธีมของคุณได้",
     };
   }
 }

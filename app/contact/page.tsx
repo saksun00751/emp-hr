@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 export const metadata = {
-  title: "Contact - Emp-HR",
+  title: "ติดต่อเรา",
 };
 
 /** Ticket 09: public Contact page. See app/page.tsx's docstring. */

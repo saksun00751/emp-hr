@@ -31,12 +31,12 @@ export async function changePasswordAction(
 
   if (password.length < MIN_PASSWORD_LENGTH) {
     return {
-      error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+      error: `รหัสผ่านต้องมีความยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`,
     };
   }
 
   if (password !== confirmPassword) {
-    return { error: "Passwords do not match." };
+    return { error: "รหัสผ่านไม่ตรงกัน" };
   }
 
   const supabase = await createServerActionSupabaseClient();
@@ -55,7 +55,7 @@ export async function changePasswordAction(
   } catch (err) {
     return {
       error:
-        err instanceof Error ? err.message : "Could not update password.",
+        err instanceof Error ? err.message : "ไม่สามารถอัปเดตรหัสผ่านได้",
     };
   }
 
