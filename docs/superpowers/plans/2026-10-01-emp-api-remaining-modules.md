@@ -111,3 +111,31 @@ Beyond the emp-api envelope (`{ success, data | error, meta }`) that every domai
 - Read-only helpers for later domains live in emp-api `src/modules/shared/` (attendance today/history,
   payslip list, my repairs, my expenses, fuel depots/kept depots/vehicles/month history + summary, Bangkok dates,
   batch URL signing). Reuse them; do not copy.
+
+### 2. attendance
+
+- **Field in 400s**: every `invalid_request` from clock-in/out, history and photos (emp-hr's Thai messages unchanged)
+  names the field in `error.details[0].field` (`latitude`/`longitude`, `photo_path`, `worksite_id`, `from`/`to`,
+  `photo`, `body`).
+- **Clock-in/out body parsing** (Express `express.json()` instead of `request.json()`): a body sent without a JSON
+  content type, a malformed body, and a JSON primitive or `null` → 400 `invalid_json` (emp-hr parsed any content
+  type; `null` gave 500, a number/string gave 400 `invalid_request`). An empty body *with* `Content-Type:
+  application/json` parses as `{}` → 400 `invalid_request` (coordinates) instead of `invalid_json`. No body at all →
+  `invalid_json`, as in emp-hr.
+- **`GET /attendance/history`**: `from`/`to` must be real `YYYY-MM-DD` dates, else 400 `invalid_request`
+  ("วันที่ต้องอยู่ในรูปแบบ YYYY-MM-DD"). emp-hr passed them to the database (bad → 500; loose forms such as
+  `2026-3-1` were accepted). Absent/empty = no bound and a repeated param uses the first, as in emp-hr.
+- **`POST /attendance/photos`**: a photo over 5 MB is rejected while the multipart body is parsed (same 422
+  `invalid_photo`, same message), so an oversized non-image gets the size message rather than the type message.
+  Another file field over 5 MB, more than 10 files, or a broken multipart body → 400 `invalid_request`. The first
+  *file* named `photo` is used (emp-hr took the field's first value, even a text one). Non-form body → 400 with
+  emp-hr's multipart message; urlencoded → 400 "กรุณาแนบรูปถ่าย", as in emp-hr.
+- **Clock**: `GET /today`, clock-in (`work_date`, `clock_in_at`) and clock-out (`clock_out_at`, `updated_at`) take
+  their time from `createApp({ now })` (real time by default) so tests pin dates; no behaviour change. The clock-out
+  update is additionally filtered by the caller's `person_id` (hardening only).
+- Not ported: admin attendance (`lib/attendance-admin*`), admin worksite CRUD in `lib/worksites.ts` (the employee
+  picker is `listSelectableWorksites` in `lib/attendance.ts`).
+- Reusable for later domains: `parseMultipart()` in emp-api `src/http/middleware/multipart.ts` (multer memory
+  storage, size cap, limit/framing errors → 4xx; profile uses it too); `createTestData().worksite({...})` with
+  location/radius/enforce/active options and `employee({ homeWorksiteId })`; `TEST_SITE` (open-Pacific test
+  coordinates, enforced radius, so real employees can never clock in at a test site).
