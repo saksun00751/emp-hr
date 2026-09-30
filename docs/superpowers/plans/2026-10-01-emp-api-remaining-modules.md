@@ -88,3 +88,26 @@ reason).
 
 After all six: a final whole-project reviewer pass (spec parity per domain, real-DB safety, docs
 completeness, security), then fixes.
+
+## Deliberate differences (by domain)
+
+Beyond the emp-api envelope (`{ success, data | error, meta }`) that every domain uses.
+
+### 1. profile, home, stats
+
+- **Profile validation errors** (`invalid_emergency_contact_name`, `invalid_emergency_contact_phone`,
+  `invalid_avatar`, all still 400 with emp-hr's Thai messages): the form field is in `error.details[0].field`
+  (emp-api's field-error shape) instead of emp-hr's top-level `error.field`.
+- **`PATCH /profile` with a body that is not a form** (JSON, no body) or a malformed multipart body: 400
+  `invalid_request` (emp-hr's `request.formData()` threw → 500). multipart/form-data and
+  application/x-www-form-urlencoded are both accepted, as in emp-hr. More than 10 files in one request → 400.
+- **Avatar over 5 MB** is rejected while the multipart body is parsed (same 400 `invalid_avatar`, same message),
+  so an emergency contact sent in the same request is no longer written first; a file that is both too large and
+  not an image gets the size message instead of the type message.
+- **`GET /home`** takes its clock from `createApp({ now })` (defaults to real time) so tests can pin "today" and
+  the current month; no behaviour change.
+- Kept as in emp-hr (not changed): `PATCH /profile` for a person with no Employment writes the allowed fields
+  and then answers 500; `GET /stats` without `month` answers 400 `invalid_month`; a repeated `month` uses the first.
+- Read-only helpers for later domains live in emp-api `src/modules/shared/` (attendance today/history,
+  payslip list, my repairs, my expenses, fuel depots/kept depots/vehicles/month history + summary, Bangkok dates,
+  batch URL signing). Reuse them; do not copy.
