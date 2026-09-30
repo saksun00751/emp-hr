@@ -41,8 +41,8 @@ Behaviour is ported unchanged from emp-hr `lib/line.ts`, `lib/line-route.ts`,
 | Method | Path | Auth | Success |
 |---|---|---|---|
 | GET | `/api/v1/line` | Bearer | 200 `{ available, linked, displayName, pictureUrl, notifyEnabled, linkedAt }` |
-| PATCH | `/api/v1/line` | Bearer | 204; body `{ notifyEnabled: boolean }`; 409 `not_linked` if not linked |
-| DELETE | `/api/v1/line` | Bearer | 204 (unlink) |
+| PATCH | `/api/v1/line` | Bearer | 200 with the updated status (same shape as GET); body `{ notifyEnabled: boolean }`; 409 `not_linked` if not linked |
+| DELETE | `/api/v1/line` | Bearer | 200 with the updated status (idempotent unlink) |
 | POST | `/api/v1/line/link-start` | Bearer | 200 `{ url }` |
 | POST | `/api/v1/line/login-start` | – | 200 `{ url }` |
 | POST | `/api/v1/line/login-exchange` | – | 200 token pair (same shape as `/auth/login`); body `{ code }` 64 hex chars |
