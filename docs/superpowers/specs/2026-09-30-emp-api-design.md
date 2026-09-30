@@ -151,8 +151,19 @@ There is no `GET /leave/requests/:id` in emp-hr today, so none is added.
 3. zod validation with field `details`; new checks: `start_date`/`end_date` are `YYYY-MM-DD` and
    `end_date >= start_date` (today bad dates produce nonsense day counts); `leave_type_id` and the
    cancel `:id` must be UUIDs (today a malformed id reaches Postgres and returns 500) → 400.
-4. Rate limiting on `/auth/login` and `/auth/refresh` (per IP) → 429.
-5. Invalid attachment → 422 instead of 500.
+4. Rate limiting per IP → 429. `/auth/login` counts only failed attempts (default 20 per 15 min);
+   `/auth/refresh` has its own budget of 10x that, so many app users behind one NAT are not locked out.
+5. Invalid attachment → 422 instead of 500. Oversized JSON body → 413 `payload_too_large`; other
+   malformed bodies (bad multipart, unsupported charset) → 400 instead of 500.
+6. `reason` is trimmed and a whitespace-only reason is rejected (emp-hr stores it untrimmed).
+7. 401 token messages (`missing_token`, `invalid_token`, `invalid_subject`) are Thai; codes unchanged.
+8. Body parsing runs before auth, so a malformed JSON body without a token gets 400 `invalid_json`
+   (emp-hr returned 401). A file over 10 MB is rejected before the balance check.
+9. A multipart file field with any name other than `attachment` → 400 (emp-hr ignored it).
+10. Refresh-token rotation is atomic (a token can be redeemed once even under concurrent requests),
+    and login does equal bcrypt work for unknown phones to avoid timing-based phone enumeration.
+11. Extra env vars: `TRUST_PROXY`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`.
+12. `response.ts` exposes `sendOk` / `sendNoContent` / `sendError` (201 via `sendOk(res, data, { status: 201 })`).
 
 ## Out of scope for phase 1
 
