@@ -149,7 +149,8 @@ There is no `GET /leave/requests/:id` in emp-hr today, so none is added.
 1. Envelope adds `success` and `meta.requestId`.
 2. `/api/v1` prefix.
 3. zod validation with field `details`; new checks: `start_date`/`end_date` are `YYYY-MM-DD` and
-   `end_date >= start_date` (today bad dates produce nonsense day counts).
+   `end_date >= start_date` (today bad dates produce nonsense day counts); `leave_type_id` and the
+   cancel `:id` must be UUIDs (today a malformed id reaches Postgres and returns 500) → 400.
 4. Rate limiting on `/auth/login` and `/auth/refresh` (per IP) → 429.
 5. Invalid attachment → 422 instead of 500.
 
