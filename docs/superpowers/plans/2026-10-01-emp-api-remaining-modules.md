@@ -1,0 +1,90 @@
+# emp-api — remaining modules (phase 3)
+
+Status: approved by the user ("เติมให้ครบทุก module") · Date: 2026-10-01
+Builds on: `2026-09-30-emp-api-design.md` (phase 1), `2026-09-30-emp-api-phase2-design.md` (real DB, LINE, docs).
+
+## Goal
+
+Port every remaining Employee App domain from emp-hr (`app/api/employee-app/**`, logic in `lib/**`) to
+emp-api, with identical business behaviour, the emp-api response envelope, tests against the hosted DB
+(marker scheme), and documented endpoints (`documented()` + `docs/api.html`).
+
+## Shared rules for every domain (each agent reads this)
+
+**Parity.** emp-hr is authoritative. Read the route handlers in `app/api/employee-app/<domain>/**` and
+the `lib/` modules they call. Preserve: request shape (snake_case vs camelCase exactly as emp-hr),
+response payload field names/casing (the JSON inside `data`), status semantics, error `code` values
+and Thai messages, validation rules, ordering, limits, storage paths/bucket names, signed-URL TTLs,
+multipart field names. Differences allowed only when emp-hr returns a 500 for a client mistake (make it
+4xx) or for hardening; each is listed in the report and in the phase spec "Deliberate differences".
+Admin-side functions in the same lib files (list-for-admin, decide, upload-by-admin, reports) are NOT
+ported. `notifyPerson` (LINE push) is called only on admin-side paths; do not port it.
+
+**Structure.** `src/modules/<domain>/{routes,service,schema,...}.ts`, routes registered only via
+`documented(router, basePath)`; docs in `src/docs/entries/<domain>.ts` (add the tag to `EndpointDoc.tag`
+and the renderer's tag list/labels); mount in `src/app.ts` under `/api/v1/<domain>`. Reuse existing
+helpers (`requireAuth`/`personIdOf`, `validateBody/Params`, `sendOk/sendNoContent`, `AppError`
+subclasses, multer `optionalAttachment`-style upload handling, attachment validation helpers) — extract
+a shared helper instead of copying when a second domain needs it. Domain errors extend `AppError`
+with the same statuses emp-hr maps.
+
+**Docs.** Every endpoint gets an entry with a request example and every response status it can return,
+fictional data only. Add each new documented error example to the docs-examples test where it can be
+triggered without writing data. Run `npm run docs:build` and commit `docs/api.html`. The route-stack
+enforcement test must stay green.
+
+**Tests (hosted production DB — be careful).**
+- All rows a test creates must be marker-owned: people via `last_name = __emp-api-test__`; other
+  tables via a marker-prefixed name/code/notes field or via FK to a marker person/record. Extend
+  `tests/helpers/seed.ts` with helpers for the domain's tables and its cleanup, and extend
+  `scripts/sweep-lib.ts` (+ its unit test that proves every delete is marker-derived) so a crashed run
+  is fully swept. Storage objects created by tests must be removed by cleanup and sweep.
+- Before writing tests for a table, READ its migration(s) in
+  `/Users/mckazine/Desktop/emp-hr/supabase/migrations` for FKs, `on delete` rules, triggers (audit logs,
+  append-only rules, sequence/code generators) and RLS. If test rows cannot be fully removed (append-only
+  audit, restrictive FKs, triggers that forbid delete), STOP that part and report `BLOCKED` with the
+  exact table/rule — never disable triggers, never alter schema, never leave junk behind, never delete
+  or update a row you did not create.
+- Real data exists in production (and may change): never assume empty tables; assert on your own rows
+  only; do not modify shared config/reference rows (company settings, worksites, leave/expense/repair
+  types, fuel types, vehicles, depots that are not yours). When a domain needs reference rows (e.g. an
+  expense category, a worksite), create marker-named ones for the test rather than relying on real ones.
+- No real external calls (LINE, maps). Time-sensitive logic (attendance windows, dates) must be
+  deterministic: inject clocks or choose inputs independent of "now" wherever emp-hr's code allows; read
+  how emp-hr's own tests do it (`/Users/mckazine/Desktop/emp-hr/tests/integration/*`) and mirror their
+  cases — each emp-hr integration test file for the domain is a checklist of behaviours to cover
+  (port the cases, adapt to HTTP + marker data).
+- Never print secrets/real personal data. Do not modify emp-hr. Counts before/after via
+  `npm run -s db:check` (extend `scripts/db-check-lib.ts` with the domain's tables) must match for
+  pre-existing real rows; marker rows must be 0 after each run (`npm run -s test:sweep -- --count`).
+
+**Definition of done per domain.** Typecheck, build, docs:build (committed), full `npx vitest run` twice
+green, sweep count 0, db:check unchanged for real rows, `git status` clean, commits with trailer
+`Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. The agent reports endpoints ported,
+deviations, anything BLOCKED, and the list of emp-hr integration test cases it covered vs skipped (with
+reason).
+
+## Domains and order (sequential; they share app.ts, seed, sweep, docs)
+
+1. **profile, home, stats** — `profile` GET/PATCH (avatar upload via avatar-storage), `home` GET,
+   `stats` GET. Sources: `lib/employee-profile.ts`, `lib/employee-stats.ts`, `lib/avatar-storage.ts`,
+   routes `home`, `stats`, `profile`. Tests: emp-hr `employee-profile*.test.ts`, `employee-stats*`.
+2. **attendance** — worksites (GET), today, history, clock-in, clock-out, photos (POST). Sources:
+   `lib/attendance.ts`, `attendance-geo.ts`, `attendance-photos.ts`, `worksites.ts` (employee-facing
+   reads only). Tests: emp-hr `attendance*.test.ts`. Marker worksites needed.
+3. **vehicle + repair** — `vehicle/mine`; repair types, vehicles, requests (GET/POST), photos, cancel.
+   Sources: `lib/my-vehicle.ts`, `vehicles.ts`/`vehicle-catalog.ts` (only what employee paths use),
+   `repairs.ts` (employee side), `repair-photos.ts`, `repair-types.ts` (read), `repair-route.ts`.
+4. **expense** — categories, claims (GET/POST), photos, claim cancel. Sources: `lib/expenses.ts`
+   (employee side), `expense-photos.ts`, `expense-categories.ts` (read), `expense-route.ts`.
+5. **payslips** — list, download. Sources: `lib/payslips.ts` (employee side), `payslip-storage.ts`.
+   Payslips are uploaded by admins; tests need a marker payslip row + a marker storage object created
+   directly via the service-role client in the seed helper.
+6. **fuel** — my-depots, depots, vehicles, transfer-sources, transfers (GET/POST), depot-receipts
+   (GET/POST), issues (GET/POST), photos. Sources: `lib/fuel/app-*.ts`, `access.ts`, `errors.ts`,
+   `dates.ts`, `attachments.ts`, `attachment-path.ts`, `consumption.ts` and whatever they import
+   (employee-app paths only). Tests: emp-hr `fuel-app*.test.ts`, `fuel-helpers.ts`. Read ADR-0010..0013
+   in `docs/adr/`: derived balances, keepers, transfers. Highest risk for undeletable rows (audit log).
+
+After all six: a final whole-project reviewer pass (spec parity per domain, real-DB safety, docs
+completeness, security), then fixes.
