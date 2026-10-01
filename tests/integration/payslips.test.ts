@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getDownloadUrl, listForEmployee, upload } from "@/lib/payslips";
 import { signInWithUsername, usernameToSyntheticEmail } from "@/lib/auth";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
@@ -98,6 +98,54 @@ describe("upload", () => {
     const payslips = await listForEmployee(personId);
     expect(payslips).toHaveLength(1);
   });
+
+  it("clears the sent status when the file is replaced", async () => {
+    const ownerClient = await seedOwnerClient();
+    const personId = await seedPerson();
+    const first = await upload(ownerClient, personId, "2026-09-01", makePdf("first.pdf"));
+    await createServiceRoleSupabaseClient()
+      .from("payslips")
+      .update({ sent_at: new Date().toISOString(), send_error: "x" })
+      .eq("id", first.id);
+
+    await upload(ownerClient, personId, "2026-09-01", makePdf("second.pdf"));
+
+    const { data } = await createServiceRoleSupabaseClient()
+      .from("payslips")
+      .select("sent_at, send_error, file_name")
+      .eq("person_id", personId)
+      .single();
+    expect(data).toEqual({ sent_at: null, send_error: null, file_name: "second.pdf" });
+  });
+
+  it("does not push a LINE notification on upload (sending is a separate step)", async () => {
+    const lineFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response("{}", { status: 200 }));
+    const realFetch = globalThis.fetch;
+    // The Supabase client uses the global fetch too, so only LINE calls may be stubbed.
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input instanceof Request ? input.url : input).includes("api.line.me")
+        ? lineFetch(input, init)
+        : realFetch(input, init)
+    );
+    vi.stubEnv("LINE_LOGIN_CHANNEL_ID", "1234567890");
+    vi.stubEnv("LINE_LOGIN_CHANNEL_SECRET", "secret");
+    vi.stubEnv("APP_PUBLIC_BASE_URL", "https://hr.example.com");
+    vi.stubEnv("LINE_MESSAGING_ACCESS_TOKEN", "token");
+    try {
+      const ownerClient = await seedOwnerClient();
+      const personId = await seedPerson();
+      await createServiceRoleSupabaseClient()
+        .from("line_links")
+        .insert({ person_id: personId, line_user_id: `U${crypto.randomUUID().replace(/-/g, "")}` });
+
+      await upload(ownerClient, personId, "2026-09-01", makePdf());
+
+      expect(lineFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("listForEmployee", () => {
@@ -127,6 +175,16 @@ describe("listForEmployee", () => {
     const payslips = await listForEmployee(ownPersonId);
 
     expect(payslips).toHaveLength(1);
+  });
+
+  it("includes the file type so the app can show images", async () => {
+    const ownerClient = await seedOwnerClient();
+    const personId = await seedPerson();
+    await upload(ownerClient, personId, "2026-09-01", makePdf());
+
+    const [payslip] = await listForEmployee(personId);
+
+    expect(payslip.fileType).toBe("pdf");
   });
 });
 
