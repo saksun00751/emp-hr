@@ -54,7 +54,7 @@ export default async function PayslipsPage({ searchParams }: { searchParams: Pro
           </p>
         </div>
       </div>
-      <PayslipManager month={month} rows={rows} canEdit={canEdit} />
+      <PayslipManager key={month} month={month} rows={rows} canEdit={canEdit} />
     </div>
   );
 }
