@@ -256,3 +256,37 @@ export async function notifyPerson(personId: string, text: string): Promise<void
     console.error("LINE notification failed", error);
   }
 }
+
+export type PushResult =
+  | { status: "sent" }
+  | { status: "skipped"; reason: string }
+  | { status: "failed"; reason: string };
+
+/**
+ * Like notifyPerson, but for callers that must know the outcome (bulk payslip send): returns a result instead
+ * of swallowing it. Never throws.
+ */
+export async function pushMessages(personId: string, messages: object[]): Promise<PushResult> {
+  try {
+    const token = getLineConfig()?.messagingAccessToken;
+    if (!token) return { status: "skipped", reason: "ยังไม่ได้ตั้งค่า LINE สำหรับส่งข้อความ" };
+    const { data, error } = await createServiceRoleSupabaseClient()
+      .from("line_links")
+      .select("line_user_id, notify_enabled")
+      .eq("person_id", personId)
+      .maybeSingle();
+    if (error) return { status: "failed", reason: "อ่านข้อมูลการเชื่อมต่อ LINE ไม่สำเร็จ" };
+    if (!data) return { status: "skipped", reason: "ยังไม่เชื่อม LINE" };
+    if (!data.notify_enabled) return { status: "skipped", reason: "พนักงานปิดการแจ้งเตือน LINE" };
+    const response = await fetch(LINE_PUSH_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ to: data.line_user_id, messages }),
+    });
+    if (!response.ok) return { status: "failed", reason: `LINE ตอบกลับข้อผิดพลาด (${response.status})` };
+    return { status: "sent" };
+  } catch (error) {
+    console.error("LINE push failed", error);
+    return { status: "failed", reason: "ส่งข้อความไป LINE ไม่สำเร็จ" };
+  }
+}
