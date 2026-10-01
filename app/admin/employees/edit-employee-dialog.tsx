@@ -406,11 +406,11 @@ export function EditEmployeeDialog({
 
                 <section className="pt-6">
                   <div className="mb-1 flex items-center gap-2"><ReceiptText className="size-4 text-primary" /><h4 className="text-sm font-semibold">สลิปเงินเดือน</h4></div>
-                  <p className="mb-4 text-xs text-muted-foreground">รองรับ PDF และแทนที่ไฟล์เดิมเมื่อเลือกเดือนซ้ำ</p>
+                  <p className="mb-4 text-xs text-muted-foreground">รองรับ PDF และรูปภาพ JPG/PNG แทนที่ไฟล์เดิมเมื่อเลือกเดือนซ้ำ — การส่งทาง LINE ทำที่เมนู &quot;สลิปเงินเดือน&quot;</p>
                   <form ref={payslipFormRef} action={payslipAction} className="grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-end">
                     <Input type="hidden" name="personId" value={employee.id} />
                     <div className="space-y-2"><Label htmlFor={`payslipPayPeriod-${employee.id}`}>เดือน</Label><Input id={`payslipPayPeriod-${employee.id}`} name="payPeriod" type="month" required /></div>
-                    <div className="space-y-2"><Label htmlFor={`payslipFile-${employee.id}`}>ไฟล์ PDF</Label><Input id={`payslipFile-${employee.id}`} name="file" type="file" accept="application/pdf" required /></div>
+                    <div className="space-y-2"><Label htmlFor={`payslipFile-${employee.id}`}>ไฟล์ PDF หรือรูปภาพ</Label><Input id={`payslipFile-${employee.id}`} name="file" type="file" accept="application/pdf,image/jpeg,image/png" required /></div>
                     <Button type="submit" variant="outline" disabled={payslipPending}>{payslipPending ? "กำลังอัปโหลด..." : "อัปโหลด"}</Button>
                   </form>
                 </section>

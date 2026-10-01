@@ -178,7 +178,7 @@ export async function uploadPayslipAction(
     return { error: "กรุณาเลือกเดือนของสลิปเงินเดือน" };
   }
   if (!(file instanceof File) || file.size === 0) {
-    return { error: "กรุณาเลือกไฟล์ PDF" };
+    return { error: "กรุณาเลือกไฟล์ PDF หรือรูปภาพ" };
   }
 
   const supabase = await createServerActionSupabaseClient();
