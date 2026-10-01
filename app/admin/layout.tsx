@@ -163,12 +163,18 @@ export default async function AdminLayout({
   const navItems: AdminNavItem[] = [
     { type: "link", href: "/admin", label: "แดชบอร์ด", description: "ภาพรวมระบบ", icon: "dashboard" },
   ];
-  if (peopleLinks.length) navItems.push({ type: "group", id: "people", label: "บุคลากร", description: "พนักงาน เวลา และการลา", icon: "people", children: peopleLinks });
-  if (organizationLinks.length) navItems.push({ type: "group", id: "organization", label: "โครงสร้างและทรัพย์สิน", description: "หน่วยงาน ไซต์ และรถ", icon: "organization", children: organizationLinks });
-  if (operationsLinks.length) navItems.push({ type: "group", id: "operations", label: "งานปฏิบัติการ", description: "น้ำมันและงานซ่อม", icon: "operations", children: operationsLinks });
-  if (financeLinks.length) navItems.push({ type: "group", id: "finance", label: "ค่าใช้จ่าย", description: "รายการเบิกและหมวด", icon: "finance", children: financeLinks });
-  if (reportLinks.length) navItems.push({ type: "group", id: "reports", label: "รายงาน", description: "สรุปข้อมูลแยกตามเมนู", icon: "reports", children: reportLinks });
-  if (settingsLinks.length) navItems.push({ type: "group", id: "settings", label: "การตั้งค่า", description: "เว็บไซต์ บัญชี และสิทธิ์", icon: "settings", children: settingsLinks });
+  navItems.push(
+    ...peopleLinks.map((link) => ({ ...link, icon: "people" as const })),
+    ...organizationLinks.map((link) => ({ ...link, icon: "organization" as const })),
+    ...operationsLinks.map((link) => ({ ...link, icon: "operations" as const })),
+    ...financeLinks.map((link) => ({ ...link, icon: "finance" as const }))
+  );
+  if (reportLinks.length) {
+    navItems.push({ type: "group", id: "reports", label: "รายงาน", icon: "reports", children: reportLinks });
+  }
+  navItems.push(
+    ...settingsLinks.map((link) => ({ ...link, icon: "settings" as const }))
+  );
   navItems.push({ type: "link", href: "/admin/profile", label: "โปรไฟล์", description: "บัญชีและรหัสผ่านของฉัน", icon: "profile" });
 
   const roleLabel = profile.role === "owner" ? "เจ้าของระบบ" : "ผู้ดูแลระบบ";
