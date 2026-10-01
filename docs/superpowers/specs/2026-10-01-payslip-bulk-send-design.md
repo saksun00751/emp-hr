@@ -21,10 +21,10 @@ payslips to each employee over LINE, looping one employee at a time.
 
 Route `/admin/payslips`, entry in the admin sidebar.
 
-1. **Month picker** (month/year, default current month). `pay_period` is the first day of the month.
-2. **Employee list** for the chosen month: all active employees, showing employee code, name,
+1. **Month picker** (native month input, default current month). `pay_period` is the first day of the month.
+2. **Employee list** for the chosen month: all active employees ("active" means employment status `probation` or `active`), showing employee code, name,
    department, LINE status (linked / not linked), and payslip status.
-3. **Attach button** per row: accepts PDF, JPG, PNG, max 10 MB. Uploads immediately. Attaching to a
+3. **Attach button** per row: accepts PDF, JPG, PNG; PDF max 10 MB, image max 1 MB (LINE preview limit). Uploads immediately. Signed links live 7 days, after which images stop loading in chat. Attaching to a
    row that already has a file replaces it.
 4. **Status marker** per row:
    - none (grey ○): no file attached
