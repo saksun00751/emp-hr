@@ -94,6 +94,7 @@ export default async function AdminLayout({
     peopleLinks.push(
       { type: "link", href: "/admin/employees", label: "พนักงาน", description: "ข้อมูลบุคคล" },
       { type: "link", href: "/admin/attendance", label: "เวลาเข้า-ออกงาน", description: "บันทึกลงเวลาจากแอป" },
+      { type: "link", href: "/admin/payslips", label: "สลิปเงินเดือน", description: "อัปโหลดและส่งทาง LINE" },
       { type: "link", href: "/admin/password-resets", label: "คำขอรีเซ็ตรหัสผ่าน", description: "พนักงานลืมรหัสผ่านแอป" }
     );
   }
