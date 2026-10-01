@@ -74,6 +74,7 @@ export default async function AdminLayout({
   const canViewLeave = canPerform(profile, "leave", "read", grants);
   const canViewRepairs = canPerform(profile, "repairs", "read", grants);
   const canViewExpenses = canPerform(profile, "expenses", "read", grants);
+  const canViewSupplies = canPerform(profile, "supplies", "read", grants);
   const canViewCompanySettings = canPerform(
     profile,
     "company_settings",
@@ -116,6 +117,9 @@ export default async function AdminLayout({
       { type: "link", href: "/admin/repairs", label: "แจ้งซ่อม", description: "คำขออนุมัติจากแอป" },
       { type: "link", href: "/admin/repairs/types", label: "ประเภทการซ่อม", description: "ตัวเลือกสำหรับพนักงาน" }
     );
+  }
+  if (canViewSupplies) {
+    operationsLinks.push({ type: "link", href: "/admin/supplies", label: "เบิกของ", description: "คำขอเบิกของจากแอป" });
   }
   if (canViewExpenses) {
     financeLinks.push(
