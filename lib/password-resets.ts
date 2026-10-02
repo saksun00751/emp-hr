@@ -3,6 +3,7 @@ import { requirePermission, PermissionDeniedError } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { hashAppPassword, validateAppPassword } from "./employee-credentials";
 import { notifyPerson } from "./line";
+import { EMPLOYMENT_STATUS_LABELS, getEmployee, type EmploymentStatus } from "./employees";
 
 export { PermissionDeniedError };
 
@@ -101,4 +102,69 @@ export async function rejectPasswordReset(supabase: SupabaseClient, id: string, 
     .eq("id", id).eq("status", "pending").select("id").maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("คำขอนี้ถูกดำเนินการไปแล้ว กรุณารีเฟรชหน้า");
+}
+
+/** What HR needs to recognise the person behind a request. Deliberately no address, birth date or ID document. */
+export interface RequesterProfile {
+  personId: string;
+  name: string;
+  nickname: string | null;
+  employeeCode: string;
+  position: string;
+  departmentName: string | null;
+  status: EmploymentStatus;
+  statusLabel: string;
+  startDate: string | null;
+  phone: string | null;
+  email: string | null;
+  appUsername: string | null;
+  emergencyContactName: string | null;
+  emergencyContactRelationship: string | null;
+  emergencyContactPhone: string | null;
+}
+
+export interface RequesterLookup {
+  /** The phone the request was made with — the app login username. */
+  phone: string;
+  /** Null when nobody has this phone. */
+  profile: RequesterProfile | null;
+  /** Which stored phone matched. */
+  matchedBy: "app_username" | "personal_phone" | null;
+  /** False when the phone now belongs to someone other than the person the request was attached to. */
+  matchesRequest: boolean;
+}
+
+/**
+ * Finds the Employee behind a request by its phone number: the app login username first, then the personal phone.
+ * Requires `employees:read` (the lookup runs as the signed-in Admin, so row-level security applies too).
+ */
+export async function lookupRequesterByPhone(supabase: SupabaseClient, id: string): Promise<RequesterLookup> {
+  await requirePermission(supabase, "employees", "read");
+  if (!UUID_RE.test(id)) throw new Error("ไม่พบคำขอนี้");
+  const { data: request, error } = await supabase.from("password_reset_requests").select("person_id, phone").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!request) throw new Error("ไม่พบคำขอนี้");
+
+  const phone = request.phone as string;
+  let matchedBy: RequesterLookup["matchedBy"] = null;
+  let personId: string | null = null;
+  for (const column of ["app_username", "personal_phone"] as const) {
+    const { data, error: findError } = await supabase.from("people").select("id").eq(column, phone).is("anonymized_at", null).limit(1).maybeSingle();
+    if (findError) throw new Error(findError.message);
+    if (data) { personId = data.id as string; matchedBy = column; break; }
+  }
+  if (!personId) return { phone, profile: null, matchedBy: null, matchesRequest: false };
+
+  const employee = await getEmployee(supabase, personId);
+  if (!employee) return { phone, profile: null, matchedBy: null, matchesRequest: false };
+  return {
+    phone, matchedBy, matchesRequest: personId === request.person_id,
+    profile: {
+      personId, name: employee.name, nickname: employee.nickname, employeeCode: employee.employeeCode, position: employee.position,
+      departmentName: employee.departmentName, status: employee.status, statusLabel: EMPLOYMENT_STATUS_LABELS[employee.status],
+      startDate: employee.startDate, phone: employee.phone, email: employee.email, appUsername: employee.appUsername,
+      emergencyContactName: employee.emergencyContactName, emergencyContactRelationship: employee.emergencyContactRelationship,
+      emergencyContactPhone: employee.emergencyContactPhone,
+    },
+  };
 }

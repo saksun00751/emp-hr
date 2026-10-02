@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
-import { completePasswordReset, rejectPasswordReset } from "@/lib/password-resets";
+import { completePasswordReset, lookupRequesterByPhone, rejectPasswordReset, type RequesterLookup } from "@/lib/password-resets";
 
 export interface ResetActionState { error?: string; notice?: string; temporaryPassword?: string }
 
@@ -28,5 +28,16 @@ export async function rejectResetAction(_previous: ResetActionState, form: FormD
     return { notice: "บันทึกการปฏิเสธแล้ว" };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "บันทึกไม่สำเร็จ" };
+  }
+}
+
+export interface LookupResult { error?: string; lookup?: RequesterLookup }
+
+/** Looks the requester up by the request's phone number, when HR opens "ดูข้อมูลผู้ขอ". Nothing is stored. */
+export async function lookupRequesterAction(requestId: string): Promise<LookupResult> {
+  try {
+    return { lookup: await lookupRequesterByPhone(await createServerActionSupabaseClient(), requestId) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "ค้นหาข้อมูลพนักงานไม่สำเร็จ" };
   }
 }

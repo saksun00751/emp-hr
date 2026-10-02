@@ -12,6 +12,7 @@ export const ACTIVE_RESOURCES = [
   "repairs",
   "expenses",
   "supplies",
+  "attendance_corrections",
   "audit_logs",
 ] as const satisfies readonly Resource[];
 
@@ -62,6 +63,10 @@ export const RESOURCE_DETAILS: Record<
   supplies: {
     label: "เบิกของ",
     description: "ดูและอนุมัติคำขอเบิกของที่พนักงานส่งจากแอป",
+  },
+  attendance_corrections: {
+    label: "ขอลงเวลาย้อนหลัง",
+    description: "ดูคำขอลงเวลางานย้อนหลังจากแอป และเลือกเวลาเข้า-เลิกงานเมื่ออนุมัติ",
   },
   audit_logs: {
     label: "Log ประวัติการแก้ไข",

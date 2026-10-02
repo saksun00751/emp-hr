@@ -46,6 +46,7 @@ export const RESOURCES = [
   "repairs",
   "expenses",
   "supplies",
+  "attendance_corrections",
   "audit_logs",
 ] as const;
 

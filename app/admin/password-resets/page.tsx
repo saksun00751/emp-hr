@@ -43,6 +43,6 @@ export default async function PasswordResetsPage({ searchParams }: { searchParam
       {RESET_STATUSES.map((key) => <Link key={key} href={`/admin/password-resets?status=${key}`} className={chip(status === key)}>{RESET_STATUS_LABELS[key]} ({counts[key]})</Link>)}
     </div>
     {requests.length === 0 ? <p className="text-sm text-muted-foreground">ไม่มีคำขอตามสถานะที่เลือก</p> :
-      <div className="space-y-3">{requests.map((request) => <ResetRow key={request.id} request={request} canDecide={canDecide} />)}</div>}
+      <div className="space-y-4">{requests.map((request) => <ResetRow key={request.id} request={request} canDecide={canDecide} />)}</div>}
   </div>;
 }
