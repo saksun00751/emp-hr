@@ -13,6 +13,7 @@ import {
 import { getPublicSiteSettings } from "@/lib/company-settings";
 import { AdminMobileMenu } from "@/components/admin-mobile-menu";
 import { SiteLogo } from "@/components/site-logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { AdminProfileMenu } from "@/components/admin-profile-menu";
 import { AdminBreadcrumbs } from "@/components/admin-breadcrumbs";
 import { REPORT_DEFINITIONS } from "@/lib/report-catalog";
@@ -263,7 +264,12 @@ export default async function AdminLayout({
               <p className="truncate text-[11px] text-muted-foreground">{siteSettings.company_name}</p>
             </div>
           </div>
-          <AdminProfileMenu username={profile.username} displayName={profile.display_name} roleLabel={roleLabel} />
+          <div className="flex items-center gap-2">
+            <div className="hidden lg:block">
+              <ThemeToggle initialPreference={profile.theme_preference} iconOnly />
+            </div>
+            <AdminProfileMenu username={profile.username} displayName={profile.display_name} roleLabel={roleLabel} />
+          </div>
         </header>
         <AdminBreadcrumbs />
         {children}

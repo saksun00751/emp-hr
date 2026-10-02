@@ -1,5 +1,6 @@
 "use client";
 
+import { Moon, Sun } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { setThemeAction, type ThemeActionState } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
@@ -22,8 +23,10 @@ const initialState: ThemeActionState = {};
  */
 export function ThemeToggle({
   initialPreference,
+  iconOnly = false,
 }: {
   initialPreference: "light" | "dark" | null;
+  iconOnly?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
     setThemeAction,
@@ -63,10 +66,16 @@ export function ThemeToggle({
       <Button
         type="submit"
         disabled={pending}
+        size={iconOnly ? "icon" : undefined}
         aria-label={next === "dark" ? "เปลี่ยนเป็นโหมดมืด" : "เปลี่ยนเป็นโหมดสว่าง"}
-        className="rounded-lg border border-primary/20 bg-background/60 px-3 py-2 text-xs font-medium text-foreground transition hover:bg-primary/10 hover:text-primary"
+        title={next === "dark" ? "โหมดมืด" : "โหมดสว่าง"}
+        className={
+          iconOnly
+            ? "size-10 rounded-lg border border-primary/20 bg-background/75 text-foreground shadow-sm transition hover:bg-primary/10 hover:text-primary"
+            : "rounded-lg border border-primary/20 bg-background/60 px-3 py-2 text-xs font-medium text-foreground transition hover:bg-primary/10 hover:text-primary"
+        }
       >
-        {isDark ? "โหมดสว่าง" : "โหมดมืด"}
+        {iconOnly ? (isDark ? <Sun /> : <Moon />) : isDark ? "โหมดสว่าง" : "โหมดมืด"}
       </Button>
       {state.error && (
         <p
