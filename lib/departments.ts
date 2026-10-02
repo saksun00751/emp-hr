@@ -29,6 +29,23 @@ export interface DepartmentPosition {
 const DEPARTMENT_COLUMNS = "id, name, is_active";
 const POSITION_COLUMNS = "id, department_id, name, is_active";
 
+/** Deletes an unused department and its positions atomically via foreign keys. */
+export async function deleteDepartment(supabase: SupabaseClient, id: string): Promise<void> {
+  await requireCan(supabase, "delete");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error("ไม่พบแผนกที่เลือก");
+  }
+  const { data, error } = await createServiceRoleSupabaseClient()
+    .from("departments").delete().eq("id", id).select("id").maybeSingle();
+  if (error) {
+    if (error.code === "23503") {
+      throw new Error("ไม่สามารถลบแผนกได้ เนื่องจากมีข้อมูลพนักงานอ้างอิงแผนกหรือตำแหน่งในแผนกนี้ กรุณาย้ายสังกัดและตำแหน่งก่อน");
+    }
+    throw new Error(error.message);
+  }
+  if (!data) throw new Error("ไม่พบแผนกที่เลือก หรือแผนกถูกลบไปแล้ว");
+}
+
 function requireCan(supabase: SupabaseClient, action: "create" | "read" | "update" | "delete") {
   return requirePermission(supabase, "departments", action);
 }
@@ -119,4 +136,21 @@ export async function createDepartmentPosition(
     throw new Error(error.message);
   }
   return data as DepartmentPosition;
+}
+
+/** Foreign-key restriction prevents deleting a position referenced by an employment. */
+export async function deleteDepartmentPosition(supabase: SupabaseClient, id: string): Promise<void> {
+  await requireCan(supabase, "delete");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error("ไม่พบตำแหน่งที่เลือก");
+  }
+  const { data, error } = await createServiceRoleSupabaseClient()
+    .from("department_positions").delete().eq("id", id).select("id").maybeSingle();
+  if (error) {
+    if (error.code === "23503") {
+      throw new Error("ไม่สามารถลบตำแหน่งได้ เนื่องจากมีข้อมูลพนักงานอ้างอิงตำแหน่งนี้ กรุณาเปลี่ยนตำแหน่งของพนักงานก่อน");
+    }
+    throw new Error(error.message);
+  }
+  if (!data) throw new Error("ไม่พบตำแหน่งที่เลือก หรือตำแหน่งถูกลบไปแล้ว");
 }

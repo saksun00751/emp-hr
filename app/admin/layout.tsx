@@ -7,6 +7,7 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import {
   AdminSidebarNav,
   type AdminNavItem,
+  type AdminNavIcon,
   type AdminNavLink,
 } from "@/components/admin-sidebar-nav";
 import { getPublicSiteSettings } from "@/lib/company-settings";
@@ -92,31 +93,31 @@ export default async function AdminLayout({
 
   if (canViewEmployees) {
     peopleLinks.push(
-      { type: "link", href: "/admin/employees", label: "พนักงาน", description: "ข้อมูลบุคคล" },
+      { type: "link", href: "/admin/employees", icon: "people", label: "พนักงาน", description: "ข้อมูลบุคคล" },
       { type: "link", href: "/admin/attendance", label: "เวลาเข้า-ออกงาน", description: "บันทึกลงเวลาจากแอป" },
       { type: "link", href: "/admin/payslips", label: "สลิปเงินเดือน", description: "อัปโหลดและส่งทาง LINE" },
-      { type: "link", href: "/admin/password-resets", label: "คำขอรีเซ็ตรหัสผ่าน", description: "พนักงานลืมรหัสผ่านแอป" }
+      { type: "link", href: "/admin/password-resets", icon: "password", label: "คำขอรีเซ็ตรหัสผ่าน", description: "พนักงานลืมรหัสผ่านแอป" }
     );
   }
   if (canViewDepartments) {
-    organizationLinks.push({ type: "link", href: "/admin/departments", label: "แผนก", description: "โครงสร้างองค์กร" });
+    organizationLinks.push({ type: "link", href: "/admin/departments", icon: "organization", label: "แผนก", description: "โครงสร้างองค์กร" });
   }
   if (canViewVehicles) {
-    organizationLinks.push({ type: "link", href: "/admin/vehicles", label: "รถบริษัท", description: "ทรัพย์สินและการผูกกับพนักงาน" });
+    organizationLinks.push({ type: "link", href: "/admin/vehicles", icon: "assets", label: "รถบริษัท", description: "ทรัพย์สินและการผูกกับพนักงาน" });
   }
   if (canViewWorksites) {
     organizationLinks.push({ type: "link", href: "/admin/worksites", label: "ไซต์งาน", description: "ตำแหน่งและรัศมี Check-in" });
   }
   if (canViewLeave) {
     peopleLinks.push(
-      { type: "link", href: "/admin/leave", label: "การลางาน", description: "คำขอลาที่รออนุมัติ" },
-      { type: "link", href: "/admin/leave/types", label: "ประเภทการลา", description: "ประเภทและโควตาวันลา" }
+      { type: "link", href: "/admin/leave", icon: "leave", label: "การลางาน", description: "คำขอลาที่รออนุมัติ" },
+      { type: "link", href: "/admin/leave/types", icon: "categories", label: "ประเภทการลา", description: "ประเภทและโควตาวันลา" }
     );
   }
   if (canViewRepairs) {
     operationsLinks.push(
-      { type: "link", href: "/admin/repairs", label: "แจ้งซ่อม", description: "คำขออนุมัติจากแอป" },
-      { type: "link", href: "/admin/repairs/types", label: "ประเภทการซ่อม", description: "ตัวเลือกสำหรับพนักงาน" }
+      { type: "link", href: "/admin/repairs", icon: "operations", label: "แจ้งซ่อม", description: "คำขออนุมัติจากแอป" },
+      { type: "link", href: "/admin/repairs/types", icon: "categories", label: "ประเภทการซ่อม", description: "ตัวเลือกสำหรับพนักงาน" }
     );
   }
   if (canViewSupplies) {
@@ -124,29 +125,45 @@ export default async function AdminLayout({
   }
   if (canViewExpenses) {
     financeLinks.push(
-      { type: "link", href: "/admin/expenses", label: "เบิกค่าใช้จ่าย", description: "รายการที่รออนุมัติ" },
-      { type: "link", href: "/admin/expenses/categories", label: "หมวดค่าใช้จ่าย", description: "ตัวเลือกสำหรับพนักงาน" }
+      { type: "link", href: "/admin/expenses", icon: "finance", label: "เบิกค่าใช้จ่าย", description: "รายการที่รออนุมัติ" },
+      { type: "link", href: "/admin/expenses/categories", icon: "categories", label: "หมวดค่าใช้จ่าย", description: "ตัวเลือกสำหรับพนักงาน" }
     );
   }
   if (canViewCompanySettings) {
     settingsLinks.push({ type: "link", href: "/admin/settings", label: "ตั้งค่าเว็บไซต์", description: "ชื่อ โลโก้ และธีม" });
   }
   if (canViewFuel) {
-    operationsLinks.unshift({ type: "link", href: "/admin/fuel", label: "คลังน้ำมัน", description: "สต็อกและรายการเติม" });
+    operationsLinks.push(
+      { type: "link", href: "/admin/fuel", label: "ภาพรวม", description: "สต็อกและรายการเติม", icon: "dashboard" },
+      { type: "link", href: "/admin/fuel/vehicles", label: "ประวัติรายคัน", icon: "assets" },
+      { type: "link", href: "/admin/fuel/reports", label: "รายงานรายเดือน", icon: "reports" },
+      { type: "link", href: "/admin/fuel/settings", label: "ตั้งค่า", icon: "settings" }
+    );
   }
   if (profile.role === "owner") {
     settingsLinks.push(
-      { type: "link", href: "/admin/admins", label: "ผู้ดูแลระบบ", description: "บัญชีผู้ดูแล" },
-      { type: "link", href: "/admin/permissions", label: "สิทธิ์การเข้าถึง", description: "สิทธิ์ตามบทบาท" }
+      { type: "link", href: "/admin/admins", icon: "administration", label: "ผู้ดูแลระบบ", description: "บัญชีผู้ดูแล" },
+      { type: "link", href: "/admin/permissions", icon: "administration", label: "สิทธิ์การเข้าถึง", description: "สิทธิ์ตามบทบาท" }
     );
   }
 
+  const reportIcons: Record<(typeof REPORT_DEFINITIONS)[number]["slug"], AdminNavIcon> = {
+    employees: "people",
+    attendance: "attendance",
+    leave: "leave",
+    departments: "organization",
+    vehicles: "assets",
+    worksites: "worksites",
+    repairs: "operations",
+    expenses: "finance",
+  };
   for (const report of REPORT_DEFINITIONS) {
     if (canPerform(profile, report.resource, "read", grants)) {
       reportLinks.push({
         type: "link",
         href: `/admin/reports/${report.slug}`,
         label: report.label,
+        icon: reportIcons[report.slug],
         description: report.description,
       });
     }
@@ -156,26 +173,58 @@ export default async function AdminLayout({
       type: "link",
       href: "/admin/fuel/reports",
       label: "คลังน้ำมัน",
+      icon: "fuel",
       description: "รับเข้า จ่ายออก และยอดคงเหลือรายเดือน",
     });
   }
 
+  const availableLinks = new Map(
+    [...peopleLinks, ...organizationLinks, ...operationsLinks, ...financeLinks, ...settingsLinks]
+      .map((link) => [link.href, link])
+  );
   const navItems: AdminNavItem[] = [
     { type: "link", href: "/admin", label: "แดชบอร์ด", description: "ภาพรวมระบบ", icon: "dashboard" },
   ];
-  navItems.push(
-    ...peopleLinks.map((link) => ({ ...link, icon: "people" as const })),
-    ...organizationLinks.map((link) => ({ ...link, icon: "organization" as const })),
-    ...operationsLinks.map((link) => ({ ...link, icon: "operations" as const })),
-    ...financeLinks.map((link) => ({ ...link, icon: "finance" as const }))
-  );
+  const addLink = (href: string, icon: AdminNavLink["icon"]) => {
+    const link = availableLinks.get(href);
+    if (link) navItems.push({ ...link, icon });
+  };
+  const addGroup = (
+    id: string,
+    label: string,
+    icon: AdminNavIcon,
+    childHrefs: string[],
+    parentHref?: string
+  ) => {
+    const parent = parentHref ? availableLinks.get(parentHref) : undefined;
+    const children = childHrefs.flatMap((href) => {
+      const link = availableLinks.get(href);
+      return link ? [link] : [];
+    });
+    if (children.length) {
+      navItems.push({ type: "group", id, label, icon, href: parent?.href, children });
+    } else if (parent) {
+      navItems.push({ ...parent, icon });
+    }
+  };
+
+  // Follow docs/sidemenu.md from top to bottom, including its nested items.
+  addGroup("employees", "บุคลากร", "people", ["/admin/employees", "/admin/departments"]);
+  addLink("/admin/worksites", "worksites");
+  addLink("/admin/attendance", "attendance");
+  addLink("/admin/payslips", "payslips");
+  addGroup("requests", "คำขอ", "requests", ["/admin/password-resets", "/admin/attendance-corrections"]);
+  addGroup("leave", "การลา", "leave", ["/admin/leave", "/admin/leave/types"]);
+  addGroup("assets", "ทรัพย์สินบริษัท", "assets", ["/admin/vehicles"]);
+  addGroup("fuel", "คลังน้ำมัน", "fuel", ["/admin/fuel", "/admin/fuel/vehicles", "/admin/fuel/reports", "/admin/fuel/settings"]);
+  addGroup("repairs", "การซ่อม", "operations", ["/admin/repairs", "/admin/repairs/types"]);
+  addLink("/admin/supplies", "supplies");
+  addGroup("expenses", "ค่าใช้จ่าย", "finance", ["/admin/expenses", "/admin/expenses/categories"]);
   if (reportLinks.length) {
     navItems.push({ type: "group", id: "reports", label: "รายงาน", icon: "reports", children: reportLinks });
   }
-  navItems.push(
-    ...settingsLinks.map((link) => ({ ...link, icon: "settings" as const }))
-  );
-  navItems.push({ type: "link", href: "/admin/profile", label: "โปรไฟล์", description: "บัญชีและรหัสผ่านของฉัน", icon: "profile" });
+  addGroup("administration", "ผู้ดูแลระบบและสิทธิ์", "administration", ["/admin/admins", "/admin/permissions"]);
+  addLink("/admin/settings", "settings");
 
   const roleLabel = profile.role === "owner" ? "เจ้าของระบบ" : "ผู้ดูแลระบบ";
 

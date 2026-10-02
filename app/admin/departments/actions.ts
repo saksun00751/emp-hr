@@ -1,12 +1,42 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createDepartment, createDepartmentPosition } from "@/lib/departments";
+import { createDepartment, createDepartmentPosition, deleteDepartment, deleteDepartmentPosition } from "@/lib/departments";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 
 export interface DepartmentsActionState {
   error?: string;
   notice?: string;
+}
+
+export async function deleteDepartmentAction(
+  _prevState: DepartmentsActionState,
+  formData: FormData
+): Promise<DepartmentsActionState> {
+  const supabase = await createServerActionSupabaseClient();
+  try {
+    await deleteDepartment(supabase, formData.get("departmentId")?.toString() ?? "");
+    revalidatePath("/admin/departments");
+    revalidatePath("/admin/employees");
+    return { notice: "ลบแผนกเรียบร้อยแล้ว" };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "ไม่สามารถลบแผนกได้" };
+  }
+}
+
+export async function deleteDepartmentPositionAction(
+  _prevState: DepartmentsActionState,
+  formData: FormData
+): Promise<DepartmentsActionState> {
+  const supabase = await createServerActionSupabaseClient();
+  try {
+    await deleteDepartmentPosition(supabase, formData.get("positionId")?.toString() ?? "");
+    revalidatePath("/admin/departments");
+    revalidatePath("/admin/employees");
+    return { notice: "ลบตำแหน่งเรียบร้อยแล้ว" };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "ไม่สามารถลบตำแหน่งได้" };
+  }
 }
 
 export async function createDepartmentPositionAction(

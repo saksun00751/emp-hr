@@ -40,3 +40,21 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local scripts and agent tools
+/scripts/
+/.agents/
+/.codex/
+/.aws/
+
+# Temporary work and browser artifacts
+/.scratch/
+/.playwright-cli/
+/test-results/
+/playwright-report/
+*.log
+
+# Private key files
+*.key
+*.p12
+*.pfx
