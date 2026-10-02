@@ -8,7 +8,6 @@ import { bangkokDate } from "@/lib/attendance-geo";
 import { bangkokDayRange, defaultDayRange, isYmd } from "@/lib/fuel/dates";
 import { listIssueFormOptions, listVehicleHistory } from "@/lib/fuel/issues";
 import { fmtDateTime, fmtLitres } from "../format";
-import { FuelNav } from "../fuel-nav";
 import { fuelPageContext, NoAccess } from "../page-context";
 
 export const metadata = { title: "ประวัติการเติมรายคัน" };
@@ -42,7 +41,6 @@ export default async function VehicleHistoryPage({
           <h1 className="text-3xl font-semibold tracking-tight">ประวัติการเติมรายคัน</h1>
         </div>
       </div>
-      <FuelNav active="/admin/fuel/vehicles" />
 
       <form className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">

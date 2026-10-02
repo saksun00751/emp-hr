@@ -1,3 +1,5 @@
+import { getCurrentProfile } from "@/lib/auth";
+import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,9 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { bangkokDate } from "@/lib/attendance-geo";
 import { AUDIT_TABLE_LABELS, AUDIT_TABLES, listAuditLog, type AuditTable } from "@/lib/fuel/audit";
 import { bangkokDayRange, defaultDayRange, isYmd } from "@/lib/fuel/dates";
-import { fmtDateTime } from "../format";
-import { FuelNav } from "../fuel-nav";
-import { fuelPageContext, NoAccess } from "../page-context";
+import { fmtDateTime } from "@/app/admin/fuel/format";
+import { fuelPageContext, NoAccess } from "@/app/admin/fuel/page-context";
 
 export const metadata = { title: "ประวัติการแก้ไขคลังน้ำมัน" };
 
@@ -23,7 +24,11 @@ export default async function FuelAuditPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { supabase, stockRead, recordsRead } = await fuelPageContext();
-  if (!stockRead && !recordsRead) return <NoAccess title="ประวัติการแก้ไข" need="fuel_stock:read หรือ fuel_records:read" />;
+  const profile = await getCurrentProfile(supabase);
+  const grants = profile && profile.role !== "owner" ? await getOwnGrants(supabase) : [];
+  if (!canPerform(profile, "audit_logs", "read", grants)) return <NoAccess title="ประวัติการแก้ไขคลังน้ำมัน" need="audit_logs:read" />;
+  // Rows are still filtered by the fuel grants (RLS), so a viewer needs one of them too.
+  if (!stockRead && !recordsRead) return <NoAccess title="ประวัติการแก้ไขคลังน้ำมัน" need="fuel_stock:read หรือ fuel_records:read" />;
 
   const sp = await searchParams;
   const fallback = defaultDayRange(bangkokDate(new Date()));
@@ -40,11 +45,10 @@ export default async function FuelAuditPage({
     <div className="admin-page">
       <div className="admin-page-header">
         <div className="flex flex-col gap-2">
-          <p className="admin-eyebrow">คลังน้ำมัน</p>
-          <h1 className="text-3xl font-semibold tracking-tight">ประวัติการแก้ไข</h1>
+          <p className="admin-eyebrow">Log</p>
+          <h1 className="text-3xl font-semibold tracking-tight">ประวัติการแก้ไขคลังน้ำมัน</h1>
         </div>
       </div>
-      <FuelNav active="/admin/fuel/audit" />
 
       <form className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">

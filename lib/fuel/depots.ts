@@ -175,7 +175,7 @@ export async function saveDepot(supabase: SupabaseClient, input: SaveDepotInput)
   const capacity = requireNumber(input.capacityLitres, "กรุณากรอกความจุ");
   if (capacity <= 0) throw new Error("ความจุต้องมากกว่า 0");
   const lowStock = requireNumber(input.lowStockLitres, "กรุณากรอกจุดเตือน");
-  const opening = requireNumber(input.openingBalanceLitres, "กรุณากรอกยอดยกมา");
+  const opening = requireNumber(input.openingBalanceLitres, "กรุณากรอกน้ำมันคงเหลือ");
   if (lowStock < 0 || opening < 0) throw new Error("ตัวเลขต้องไม่ติดลบ");
 
   return callFuelRpc<string>("fuel_save_depot", {
@@ -195,6 +195,13 @@ export async function setDepotActive(supabase: SupabaseClient, id: string, isAct
   const depot = await getDepot(supabase, id);
   if (!depot) throw new Error("ไม่พบคลังนี้");
   await saveDepot(supabase, { ...depot, id, isActive, keeperPersonIds: null });
+}
+
+/** Replaces the keepers of one depot. Requires `fuel_stock:update`. */
+export async function setDepotKeepers(supabase: SupabaseClient, depotId: string, personIds: string[]): Promise<void> {
+  const depot = await getDepot(supabase, depotId);
+  if (!depot) throw new Error("ไม่พบคลังนี้");
+  await saveDepot(supabase, { ...depot, id: depotId, keeperPersonIds: personIds });
 }
 
 export async function deleteDepot(supabase: SupabaseClient, id: string): Promise<void> {

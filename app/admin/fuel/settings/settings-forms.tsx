@@ -1,6 +1,9 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { Check, Pencil, Plus, X } from "lucide-react";
+import { cn } from "cn";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,36 +46,84 @@ export function DepotDeleteButton({ id }: { id: string }) {
   );
 }
 
-export function FuelTypeRow({ fuelType, canUpdate, canDelete }: { fuelType: FuelType; canUpdate: boolean; canDelete: boolean }) {
+export function FuelTypeCard({
+  fuelType,
+  depotCount,
+  canUpdate,
+  canDelete,
+}: {
+  fuelType: FuelType;
+  depotCount: number;
+  canUpdate: boolean;
+  canDelete: boolean;
+}) {
   const [save, saving] = useToastState(saveFuelTypeAction);
   const [remove, removing] = useToastState(deleteFuelTypeAction);
+  const [editing, setEditing] = useState(false);
+
   return (
-    <li className="flex flex-wrap items-center gap-2">
-      <form action={save} className="flex flex-1 items-center gap-2">
-        <input type="hidden" name="id" value={fuelType.id} />
-        <Input name="name" defaultValue={fuelType.name} disabled={!canUpdate} className="max-w-xs" />
-        <select name="isActive" defaultValue={String(fuelType.isActive)} disabled={!canUpdate} className="h-9 rounded-md border bg-background px-2 text-sm">
-          <option value="true">ใช้งาน</option>
-          <option value="false">ปิดใช้งาน</option>
-        </select>
-        {canUpdate && <Button size="sm" variant="outline" disabled={saving}>บันทึก</Button>}
-      </form>
-      {canDelete && (
-        <form action={remove}>
+    <li className={cn("flex flex-col gap-3 rounded-lg border p-4", !fuelType.isActive && "bg-muted/40")}>
+      {editing ? (
+        <form
+          action={(formData) => {
+            save(formData);
+            setEditing(false);
+          }}
+          className="flex items-center gap-2"
+        >
           <input type="hidden" name="id" value={fuelType.id} />
-          <Button size="sm" variant="ghost" disabled={removing}>ลบ</Button>
+          <input type="hidden" name="isActive" value={String(fuelType.isActive)} />
+          <Input name="name" defaultValue={fuelType.name} required autoFocus />
+          <Button size="icon" aria-label="บันทึกชื่อ" disabled={saving}><Check /></Button>
+          <Button type="button" size="icon" variant="ghost" aria-label="ยกเลิก" onClick={() => setEditing(false)}><X /></Button>
         </form>
+      ) : (
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate font-medium">{fuelType.name}</p>
+            <p className="text-xs text-muted-foreground">{depotCount > 0 ? `ใช้ใน ${depotCount} คลัง` : "ยังไม่มีคลังใช้"}</p>
+          </div>
+          {fuelType.isActive ? <Badge variant="secondary">ใช้งาน</Badge> : <Badge variant="outline">ปิดใช้งาน</Badge>}
+        </div>
+      )}
+      {canUpdate && !editing && (
+        <div className="flex flex-wrap gap-1">
+          <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil /> แก้ชื่อ</Button>
+          <form action={save}>
+            <input type="hidden" name="id" value={fuelType.id} />
+            <input type="hidden" name="name" value={fuelType.name} />
+            <input type="hidden" name="isActive" value={String(!fuelType.isActive)} />
+            <Button size="sm" variant="outline" disabled={saving}>{fuelType.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}</Button>
+          </form>
+          {canDelete && depotCount === 0 && (
+            <form action={remove} onSubmit={(e) => { if (!window.confirm(`ลบชนิดน้ำมัน ${fuelType.name}?`)) e.preventDefault(); }}>
+              <input type="hidden" name="id" value={fuelType.id} />
+              <Button size="sm" variant="ghost" disabled={removing}>ลบ</Button>
+            </form>
+          )}
+        </div>
       )}
     </li>
   );
 }
 
-export function NewFuelTypeForm() {
+export function NewFuelTypeCard() {
   const [save, saving] = useToastState(saveFuelTypeAction);
+  const formRef = useRef<HTMLFormElement>(null);
   return (
-    <form action={save} className="flex items-center gap-2">
-      <Input name="name" placeholder="เช่น แก๊สโซฮอล์ 95" required className="max-w-xs" />
-      <Button size="sm" disabled={saving}>เพิ่ม</Button>
-    </form>
+    <li className="flex flex-col justify-center gap-2 rounded-lg border border-dashed p-4">
+      <p className="text-sm font-medium">เพิ่มชนิดน้ำมัน</p>
+      <form
+        ref={formRef}
+        action={(formData) => {
+          save(formData);
+          formRef.current?.reset();
+        }}
+        className="flex items-center gap-2"
+      >
+        <Input name="name" placeholder="เช่น แก๊สโซฮอล์ 95" required />
+        <Button size="icon" variant="outline" aria-label="เพิ่ม" disabled={saving}><Plus /></Button>
+      </form>
+    </li>
   );
 }

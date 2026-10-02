@@ -85,6 +85,8 @@ export default async function AdminLayout({
   );
   const canViewFuel = canPerform(profile, "fuel_stock", "read", grants) || canPerform(profile, "fuel_records", "read", grants);
 
+  const canViewAuditLogs = canPerform(profile, "audit_logs", "read", grants);
+
   const peopleLinks: AdminNavLink[] = [];
   const organizationLinks: AdminNavLink[] = [];
   const operationsLinks: AdminNavLink[] = [];
@@ -135,11 +137,15 @@ export default async function AdminLayout({
   }
   if (canViewFuel) {
     operationsLinks.push(
-      { type: "link", href: "/admin/fuel", label: "ภาพรวม", description: "สต็อกและรายการเติม", icon: "dashboard" },
+      { type: "link", href: "/admin/fuel", label: "ข้อมูลคลังน้ำมัน", description: "สต็อกและรายการเติม", icon: "depot" },
       { type: "link", href: "/admin/fuel/vehicles", label: "ประวัติรายคัน", icon: "assets" },
       { type: "link", href: "/admin/fuel/reports", label: "รายงานรายเดือน", icon: "reports" },
+      { type: "link", href: "/admin/fuel/keepers", label: "ผู้จัดการคลังน้ำมัน", description: "พนักงานที่ดูแลแต่ละคลัง", icon: "people" },
       { type: "link", href: "/admin/fuel/settings", label: "ตั้งค่า", icon: "settings" }
     );
+  }
+  if (canViewAuditLogs && canViewFuel) {
+    settingsLinks.push({ type: "link", href: "/admin/logs/fuel", label: "ประวัติการแก้ไขคลังน้ำมัน", description: "ใครแก้อะไรในคลังน้ำมัน", icon: "history" });
   }
   if (profile.role === "owner") {
     settingsLinks.push(
@@ -217,13 +223,14 @@ export default async function AdminLayout({
   addGroup("requests", "คำขอ", "requests", ["/admin/password-resets", "/admin/attendance-corrections"]);
   addGroup("leave", "การลา", "leave", ["/admin/leave", "/admin/leave/types"]);
   addGroup("assets", "ทรัพย์สินบริษัท", "assets", ["/admin/vehicles"]);
-  addGroup("fuel", "คลังน้ำมัน", "fuel", ["/admin/fuel", "/admin/fuel/vehicles", "/admin/fuel/reports", "/admin/fuel/settings"]);
+  addGroup("fuel", "คลังน้ำมัน", "fuel", ["/admin/fuel", "/admin/fuel/vehicles", "/admin/fuel/reports", "/admin/fuel/keepers", "/admin/fuel/settings"]);
   addGroup("repairs", "การซ่อม", "operations", ["/admin/repairs", "/admin/repairs/types"]);
   addLink("/admin/supplies", "supplies");
   addGroup("expenses", "ค่าใช้จ่าย", "finance", ["/admin/expenses", "/admin/expenses/categories"]);
   if (reportLinks.length) {
     navItems.push({ type: "group", id: "reports", label: "รายงาน", icon: "reports", children: reportLinks });
   }
+  addGroup("logs", "Log", "history", ["/admin/logs/fuel"]);
   addGroup("administration", "ผู้ดูแลระบบและสิทธิ์", "administration", ["/admin/admins", "/admin/permissions"]);
   addLink("/admin/settings", "settings");
 

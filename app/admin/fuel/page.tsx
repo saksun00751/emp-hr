@@ -6,7 +6,6 @@ import { listDepots, listLedger, type LedgerRow } from "@/lib/fuel/depots";
 import { FuelFormProvider } from "./form-options-context";
 import { loadFuelFormOptions } from "./form-options";
 import { fmtLitres } from "./format";
-import { FuelNav } from "./fuel-nav";
 import { LedgerTable } from "./ledger-table";
 import { fuelPageContext, NoAccess } from "./page-context";
 import { NewRecordButtons } from "./record-buttons";
@@ -37,7 +36,6 @@ export default async function FuelOverviewPage() {
           </div>
           <NewRecordButtons />
         </div>
-        <FuelNav active="/admin/fuel" />
 
         {depots.length === 0 ? (
           <p className="text-sm text-muted-foreground">

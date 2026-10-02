@@ -9,7 +9,6 @@ import { bangkokDate } from "@/lib/attendance-geo";
 import { FuelFormProvider } from "../../form-options-context";
 import { loadFuelFormOptions } from "../../form-options";
 import { fmtLitres } from "../../format";
-import { FuelNav } from "../../fuel-nav";
 import { LedgerTable } from "../../ledger-table";
 import { fuelPageContext, NoAccess } from "../../page-context";
 import { NewRecordButtons } from "../../record-buttons";
@@ -59,11 +58,10 @@ export default async function DepotPage({
           </div>
           {depot.isActive && <NewRecordButtons defaultDepotId={depot.id} />}
         </div>
-        <FuelNav active="/admin/fuel" />
 
         <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {[
-            ["ยอดยกมา", depot.openingBalanceLitres],
+            ["น้ำมันคงเหลือ", depot.openingBalanceLitres],
             ["รับรวม", depot.receivedLitres],
             ["จ่ายรวม", depot.issuedLitres],
             ["ย้ายเข้ารวม", depot.transferredInLitres],

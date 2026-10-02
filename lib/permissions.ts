@@ -46,6 +46,7 @@ export const RESOURCES = [
   "repairs",
   "expenses",
   "supplies",
+  "audit_logs",
 ] as const;
 
 export const ACTIONS = ["create", "read", "update", "delete"] as const;

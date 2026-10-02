@@ -15,6 +15,7 @@ import {
   MapPin,
   Car,
   Fuel,
+  Database,
   Package,
   ShieldCheck,
   ChartNoAxesCombined,
@@ -39,6 +40,7 @@ export type AdminNavIcon =
   | "worksites"
   | "assets"
   | "fuel"
+  | "depot"
   | "supplies"
   | "administration"
   | "dashboard"
@@ -80,6 +82,7 @@ const ICONS: Record<AdminNavIcon, LucideIcon> = {
   worksites: MapPin,
   assets: Car,
   fuel: Fuel,
+  depot: Database,
   supplies: Package,
   administration: ShieldCheck,
   dashboard: Gauge,
@@ -110,6 +113,7 @@ const SOLID_PATHS: Record<AdminNavIcon, string> = {
   leave: "M5 2h2v3h10V2h2v3h3v17H2V5h3Zm-1 7v11h16V9Zm3 3h3v3H7Zm7 0h3v3h-3Z",
   assets: "M6 3h12l3 7v9h-2v3h-3v-3H8v3H5v-3H3v-9Zm1.3 2L5 10h14l-2.3-5ZM6 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z",
   fuel: "M3 2h11v18h2v2H1v-2h2Zm2 3v6h7V5Zm11-2 6 6v9a3 3 0 0 1-6 0v-5h-1v-2h3v7a1 1 0 0 0 2 0v-6h-3V7l-2-2Z",
+  depot: "M12 2C7 2 3 3.6 3 5.5v13C3 20.4 7 22 12 22s9-1.6 9-3.5v-13C21 3.6 17 2 12 2Zm0 2c3.9 0 7 .9 7 1.5S15.9 7 12 7 5 6.1 5 5.5 8.1 4 12 4ZM5 9c1.6 1 4.1 1.5 7 1.5S17.400 10 19 9v3c0 .6-3.100 1.500-7 1.500S5 12.600 5 12Zm0 6c1.600 1 4.100 1.500 7 1.500s5.400-.500 7-1.500v3.500c0 .6-3.100 1.500-7 1.500s-7-.9-7-1.500Z",
   supplies: "M12 2 2 7l10 5 10-5Zm-10 7 9 4.5V22l-9-4.5Zm11 4.5L22 9v8.5L13 22Z",
   operations: "M21 3a7 7 0 0 1-8.5 9.5L5 20a3 3 0 0 1-4-4l7.5-7.5A7 7 0 0 1 18 0l-5 5 1 4 4 1Z",
   finance: "M3 3h17v3H5v2h17v13H3Zm13 8v7h6v-7Zm2 2h2v3h-2Z",

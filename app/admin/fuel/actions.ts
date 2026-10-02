@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { bangkokLocalToIso } from "@/lib/attendance-admin";
 import { requireFuel } from "@/lib/fuel/access";
 import { uploadFuelAttachment } from "@/lib/fuel/attachments";
-import { deleteDepot, saveDepot, setDepotActive } from "@/lib/fuel/depots";
+import { deleteDepot, saveDepot, setDepotActive, setDepotKeepers } from "@/lib/fuel/depots";
 import { deleteFuelType, saveFuelType } from "@/lib/fuel/fuel-types";
 import { deleteTransfer, getTransfer, saveTransfer, type FuelTransfer } from "@/lib/fuel/transfers";
 import { deleteIssue, getIssue, getLastOdometer, saveIssue, type FuelIssue } from "@/lib/fuel/issues";
@@ -193,12 +193,25 @@ export async function saveDepotAction(_prev: FuelActionState, formData: FormData
       lowStockLitres: num(formData, "lowStockLitres"),
       openingBalanceLitres: num(formData, "openingBalanceLitres"),
       isActive: formData.get("isActive") !== "false",
-      // Always send the array: an empty selection means "clear all keepers".
-      keeperPersonIds: formData.getAll("keeperPersonIds").filter((v): v is string => typeof v === "string" && v !== ""),
+      // Keepers are managed on /admin/fuel/keepers; leave them unchanged here.
+      keeperPersonIds: null,
     });
     return done(id ? "แก้ไขคลังแล้ว" : "สร้างคลังแล้ว");
   } catch (err) {
     return fail(err, "ไม่สามารถบันทึกคลังได้");
+  }
+}
+
+export async function setDepotKeepersAction(_prev: FuelActionState, formData: FormData): Promise<FuelActionState> {
+  const supabase = await createServerActionSupabaseClient();
+  const personIds = formData.getAll("personIds").filter((v): v is string => typeof v === "string" && v !== "");
+  try {
+    await setDepotKeepers(supabase, str(formData, "depotId") ?? "", personIds);
+    revalidatePath("/admin/fuel/keepers");
+    revalidatePath("/admin/fuel/settings");
+    return done("บันทึกผู้จัดการคลังแล้ว");
+  } catch (err) {
+    return fail(err, "ไม่สามารถบันทึกผู้จัดการคลังได้");
   }
 }
 

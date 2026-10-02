@@ -6,7 +6,6 @@ import { bangkokDate } from "@/lib/attendance-geo";
 import { listLedger } from "@/lib/fuel/depots";
 import { MAX_REPORT_DAYS, MAX_REPORT_ROWS, normalizeReportRange } from "@/lib/reports";
 import { fmtDateTime, fmtLitres } from "../format";
-import { FuelNav } from "../fuel-nav";
 import { fuelPageContext, NoAccess } from "../page-context";
 
 export const metadata = { title: "รายงานคลังน้ำมัน" };
@@ -61,7 +60,6 @@ export default async function FuelReportsPage({
           <p className="text-sm text-muted-foreground">สรุปรับเข้า จ่ายออก และโอนย้ายตามช่วงวันที่ที่เลือก</p>
         </div>
       </div>
-      <FuelNav active="/admin/fuel/reports" />
 
       <form className="admin-panel flex flex-wrap items-end gap-3 p-4 sm:p-5">
         <div className="flex flex-col gap-1.5">
