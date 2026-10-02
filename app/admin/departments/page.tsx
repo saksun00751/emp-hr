@@ -5,6 +5,8 @@ import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CreateDepartmentForm } from "./create-department-form";
 import { CreatePositionForm } from "./create-position-form";
+import { DeletePositionForm } from "./delete-position-form";
+import { DeleteDepartmentForm } from "./delete-department-form";
 
 export const metadata = {
   title: "แผนก",
@@ -20,6 +22,7 @@ export default async function DepartmentsPage() {
 
   const grants = profile.role === "owner" ? [] : await getOwnGrants(supabase);
   const canCreate = canPerform(profile, "departments", "create", grants);
+  const canDelete = canPerform(profile, "departments", "delete", grants);
 
   let departments;
   try {
@@ -67,9 +70,19 @@ export default async function DepartmentsPage() {
               </div>
               {department.positions.length > 0 ? (
                 <ul className="mt-3 space-y-1 border-l-2 border-blue-100 pl-3 dark:border-blue-950">
-                  {department.positions.map((position) => <li key={position.id} className="text-sm text-slate-600 dark:text-slate-300">{position.name}</li>)}
+                  {department.positions.map((position) => (
+                    <li key={position.id} className="flex items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-300">
+                      <span className="min-w-0 break-words">{position.name}</span>
+                      {canDelete && <DeletePositionForm positionId={position.id} positionName={position.name} />}
+                    </li>
+                  ))}
                 </ul>
               ) : <p className="mt-3 text-xs text-slate-400">ยังไม่มีตำแหน่ง</p>}
+              {canDelete && (
+                <div className="mt-4 flex justify-end border-t pt-3">
+                  <DeleteDepartmentForm departmentId={department.id} departmentName={department.name} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
