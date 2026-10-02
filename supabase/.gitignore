@@ -6,3 +6,10 @@
 .env.keys
 .env.local
 .env.*.local
+
+# Local exports and database backups (may contain real data)
+/backups/
+/dumps/
+*.dump
+*.backup
+*.sql.gz

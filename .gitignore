@@ -58,3 +58,7 @@ next-env.d.ts
 *.key
 *.p12
 *.pfx
+
+# Markdown documentation and local Claude tools
+*.md
+/.claude/
