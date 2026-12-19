@@ -33,6 +33,8 @@ export function IssueDialog({
 }) {
   const { options } = useFuelForm();
   const [state, action, pending] = useActionState<FuelActionState, FormData>(saveIssueWithToast, {});
+  // Fixed at mount: "now" would otherwise give the input a new default on each render.
+  const [initialAt] = useState(() => (issue ? toLocalInput(issue.issuedAt) : nowLocalInput()));
   const [vehicleId, setVehicleId] = useState(issue?.vehicleId ?? "");
   const [employeeId, setEmployeeId] = useState(issue?.employeeId ?? "");
   const [lastOdometer, setLastOdometer] = useState<{ vehicleId: string; value: number | null } | null>(null);
@@ -131,7 +133,7 @@ export function IssueDialog({
                 name="issuedAt"
                 type="datetime-local"
                 required
-                defaultValue={issue ? toLocalInput(issue.issuedAt) : nowLocalInput()}
+                defaultValue={initialAt}
               />
             </div>
             <div className="flex flex-col gap-1">

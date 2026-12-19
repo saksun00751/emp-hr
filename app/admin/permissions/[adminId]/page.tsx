@@ -40,7 +40,7 @@ export default async function AdminPermissionPage({
           </Link>
           <p className="admin-eyebrow">สิทธิ์รายบุคคล</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">{admin.display_name}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">@{admin.username}{admin.contact_email ? ` · ${admin.contact_email}` : ""}</p>
+          <p className="mt-1 text-sm text-muted-foreground">@{admin.username}{admin.contact_phone ? ` · ${admin.contact_phone}` : ""}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start">
           <Badge variant="secondary" className="gap-1.5"><ShieldCheck className="size-3.5" /> {currentPreset?.name ?? "ยังไม่มีชุดสิทธิ์"}</Badge>

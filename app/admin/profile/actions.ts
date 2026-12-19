@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { changePassword, getCurrentProfile, updateOwnProfile } from "@/lib/auth";
+import { newPasswordError } from "@/lib/password-rules";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 
 export interface ChangeOwnPasswordFormState {
@@ -25,7 +26,7 @@ export async function updateOwnProfileAction(
 ): Promise<UpdateOwnProfileFormState> {
   const username = formData.get("username")?.toString().trim() ?? "";
   const displayName = formData.get("displayName")?.toString().trim() ?? "";
-  const contactEmail = formData.get("contactEmail")?.toString().trim() || null;
+  const contactPhone = formData.get("contactPhone")?.toString().trim() || null;
 
   if (!username || !displayName) {
     return { error: "กรุณากรอกชื่อที่ใช้แสดงและชื่อผู้ใช้" };
@@ -39,7 +40,7 @@ export async function updateOwnProfileAction(
   }
 
   try {
-    await updateOwnProfile(supabase, { username, displayName, contactEmail });
+    await updateOwnProfile(supabase, { username, displayName, contactPhone });
     revalidatePath("/admin/profile");
     revalidatePath("/admin");
     return { notice: "บันทึกข้อมูลเรียบร้อยแล้ว" };
@@ -49,8 +50,6 @@ export async function updateOwnProfileAction(
     };
   }
 }
-
-const MIN_PASSWORD_LENGTH = 8;
 
 /**
  * Server Action behind the voluntary "change my password" control on
@@ -75,14 +74,9 @@ export async function changeOwnPasswordAction(
   const password = formData.get("password")?.toString() ?? "";
   const confirmPassword = formData.get("confirmPassword")?.toString() ?? "";
 
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    return {
-      error: `รหัสผ่านต้องมีความยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`,
-    };
-  }
-
-  if (password !== confirmPassword) {
-    return { error: "รหัสผ่านไม่ตรงกัน" };
+  const invalid = newPasswordError(password, confirmPassword);
+  if (invalid) {
+    return { error: invalid };
   }
 
   const supabase = await createServerActionSupabaseClient();

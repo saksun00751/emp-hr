@@ -33,6 +33,8 @@ export function ReceiptDialog({
 }) {
   const { options } = useFuelForm();
   const [state, action, pending] = useActionState<FuelActionState, FormData>(saveReceiptWithToast, {});
+  // Fixed at mount: "now" would otherwise give the input a new default on each render.
+  const [initialAt] = useState(() => (receipt ? toLocalInput(receipt.receivedAt) : nowLocalInput()));
   const [litres, setLitres] = useState(receipt ? String(receipt.litres) : "");
   const [unitPrice, setUnitPrice] = useState(receipt ? String(receipt.unitPrice) : "");
   const [docWarning, setDocWarning] = useState<string | null>(null);
@@ -84,7 +86,7 @@ export function ReceiptDialog({
               name="receivedAt"
               type="datetime-local"
               required
-              defaultValue={receipt ? toLocalInput(receipt.receivedAt) : nowLocalInput()}
+              defaultValue={initialAt}
             />
           </div>
 

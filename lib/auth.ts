@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { createServerSupabaseClient } from "./supabase/server";
+import { normalizeContactPhone } from "./contact-phone";
 
 /**
  * Owner/Admin authentication (Auth Login, per CONTEXT.md). Implements
@@ -35,13 +36,13 @@ export interface Profile {
   username: string;
   display_name: string;
   role: "owner" | "admin";
-  contact_email: string | null;
+  contact_phone: string | null;
   must_change_password: boolean;
   is_active: boolean;
   /**
    * Ticket 06: personal dark/light preference for the admin panel UI.
-   * `null` = no preference set yet, defer to OS-level
-   * `prefers-color-scheme` (see app/layout.tsx). Read/write lives in
+   * `null` = no preference set yet, shown as
+   * light (see app/layout.tsx). Read/write lives in
    * lib/theme.ts, not here, to keep this module focused on Auth Login.
    */
   theme_preference: "light" | "dark" | null;
@@ -109,7 +110,7 @@ export async function signInWithUsername(
 
 /**
  * Reads back the signed-in Owner/Admin's own profile row (username, role,
- * Contact Email) via the given client's session — used to render "logged
+ * Contact Phone) via the given client's session — used to render "logged
  * in as <username>" and to prove a session is authenticated, without
  * exposing anything beyond what `profiles_select_own` RLS already allows
  * the caller to see about themselves.
@@ -131,7 +132,7 @@ export async function getCurrentProfile(
   const { data: profile, error } = await supabase
     .from("profiles")
     .select(
-      "id, username, display_name, role, contact_email, must_change_password, is_active, theme_preference"
+      "id, username, display_name, role, contact_phone, must_change_password, is_active, theme_preference"
     )
     .eq("id", user.id)
     .single();
@@ -183,6 +184,13 @@ export function requiresPasswordChange(profile: Profile | null): boolean {
  * Throws if there's no signed-in user, or if Supabase Auth rejects the new
  * password (e.g. too short).
  */
+/** Supabase Auth reports these in English; the admin panel is Thai. */
+function passwordUpdateErrorMessage(code: string | undefined): string {
+  if (code === "same_password") return "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านปัจจุบัน";
+  if (code === "weak_password") return "รหัสผ่านคาดเดาง่ายเกินไป กรุณาตั้งรหัสผ่านที่ซับซ้อนขึ้น";
+  return "ไม่สามารถอัปเดตรหัสผ่านได้ กรุณาลองใหม่อีกครั้ง";
+}
+
 export async function changePassword(
   supabase: SupabaseClient,
   newPassword: string
@@ -200,7 +208,7 @@ export async function changePassword(
   });
 
   if (updateAuthError) {
-    throw new Error(updateAuthError.message);
+    throw new Error(passwordUpdateErrorMessage(updateAuthError.code));
   }
 
   const admin = createServiceRoleSupabaseClient();
@@ -217,12 +225,12 @@ export async function changePassword(
 export interface UpdateOwnProfileInput {
   username: string;
   displayName: string;
-  contactEmail?: string | null;
+  contactPhone?: string | null;
 }
 
 /**
  * Self-service profile edit: lets the currently signed-in Owner/Admin
- * change their own `username`/`contact_email` — distinct from
+ * change their own `username`/`contact_phone` — distinct from
  * `lib/admins.ts#updateAdminUsername`, which is Owner-only and scoped to
  * *other* Admin accounts (`role = "admin"`, never an Owner's own row).
  * This one has no role restriction (an Owner can rename themselves too)
@@ -261,11 +269,13 @@ export async function updateOwnProfile(
     throw new Error("ชื่อที่ใช้แสดงต้องมีความยาว 1-100 ตัวอักษร");
   }
 
+  const contactPhone = normalizeContactPhone(input.contactPhone);
+
   const admin = createServiceRoleSupabaseClient();
   const { data: current, error: currentError } = await admin
     .from("profiles")
     .select(
-      "id, username, display_name, role, contact_email, must_change_password, is_active, theme_preference"
+      "id, username, display_name, role, contact_phone, must_change_password, is_active, theme_preference"
     )
     .eq("id", user.id)
     .single();
@@ -287,10 +297,10 @@ export async function updateOwnProfile(
 
   const { data, error } = await admin
     .from("profiles")
-    .update({ username, display_name: displayName, contact_email: input.contactEmail ?? null })
+    .update({ username, display_name: displayName, contact_phone: contactPhone })
     .eq("id", user.id)
     .select(
-      "id, username, display_name, role, contact_email, must_change_password, is_active, theme_preference"
+      "id, username, display_name, role, contact_phone, must_change_password, is_active, theme_preference"
     )
     .single();
 

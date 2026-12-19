@@ -6,9 +6,10 @@ import {
   deleteAdmin,
   resetAdminPassword,
   setAdminActive,
+  updateAdminContactPhone,
   updateAdminDisplayName,
-  updateAdminUsername,
 } from "@/lib/admins";
+import { assignPermissionPreset, listPermissionPresets } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 
 /**
@@ -26,6 +27,7 @@ export interface AdminsActionState {
   error?: string;
   notice?: string;
   temporaryPassword?: string;
+  warning?: string;
 }
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -38,7 +40,11 @@ export async function createAdminAction(
 ): Promise<AdminsActionState> {
   const username = formData.get("username")?.toString().trim() ?? "";
   const displayName = formData.get("displayName")?.toString().trim() ?? "";
-  const contactEmail = formData.get("contactEmail")?.toString().trim() || null;
+  const contactPhone = formData.get("contactPhone")?.toString().trim() || null;
+  const role = formData.get("role")?.toString() === "owner" ? "owner" : "admin";
+  // "none" is the explicit "assign later" choice. Owners never have a preset.
+  const presetValue = role === "owner" ? "none" : formData.get("presetId")?.toString() ?? "none";
+  const presetId = presetValue === "none" ? null : Number(presetValue);
 
   if (!username || !displayName) {
     return { error: "กรุณากรอกชื่อที่ใช้แสดงและชื่อผู้ใช้" };
@@ -47,40 +53,33 @@ export async function createAdminAction(
   const supabase = await createServerActionSupabaseClient();
 
   try {
-    const result = await createAdmin(supabase, {
-      username,
-      displayName,
-      contactEmail,
-    });
+    // Checked before the account exists, so a stale choice creates nothing.
+    if (presetId !== null && !(await listPermissionPresets(supabase)).some((preset) => preset.id === presetId)) {
+      return { error: "ไม่พบชุดสิทธิ์ที่เลือก กรุณาเลือกใหม่" };
+    }
+
+    const result = await createAdmin(supabase, { role, username, displayName, contactPhone });
+
+    // The temporary password is shown only once, so a failure from here on
+    // must not turn the whole action into an error.
+    let warning: string | undefined;
+    if (presetId !== null) {
+      try {
+        await assignPermissionPreset(supabase, result.id, presetId);
+      } catch {
+        warning = "สร้างบัญชีแล้ว แต่กำหนดชุดสิทธิ์ไม่สำเร็จ กรุณากำหนดที่หน้า สิทธิ์การเข้าถึง";
+      }
+    }
+
     revalidatePath("/admin/admins");
+    revalidatePath("/admin/permissions");
     return {
       notice: `สร้าง "${result.username}" เรียบร้อยแล้ว`,
       temporaryPassword: result.temporaryPassword,
+      warning,
     };
   } catch (err) {
     return { error: errorMessage(err, "ไม่สามารถสร้างบัญชีผู้ดูแลระบบได้") };
-  }
-}
-
-export async function updateAdminUsernameAction(
-  _prevState: AdminsActionState,
-  formData: FormData
-): Promise<AdminsActionState> {
-  const adminId = formData.get("adminId")?.toString() ?? "";
-  const username = formData.get("username")?.toString().trim() ?? "";
-
-  if (!adminId || !username) {
-    return { error: "กรุณากรอกชื่อผู้ใช้" };
-  }
-
-  const supabase = await createServerActionSupabaseClient();
-
-  try {
-    const updated = await updateAdminUsername(supabase, adminId, username);
-    revalidatePath("/admin/admins");
-    return { notice: `เปลี่ยนชื่อผู้ใช้เป็น "${updated.username}" เรียบร้อยแล้ว` };
-  } catch (err) {
-    return { error: errorMessage(err, "ไม่สามารถเปลี่ยนชื่อผู้ใช้ได้") };
   }
 }
 
@@ -89,15 +88,24 @@ export async function updateAdminDetailsAction(
   formData: FormData
 ): Promise<AdminsActionState> {
   const adminId = formData.get("adminId")?.toString() ?? "";
-  const username = formData.get("username")?.toString().trim() ?? "";
   const displayName = formData.get("displayName")?.toString().trim() ?? "";
 
-  if (!adminId || !username || !displayName) return { error: "กรุณากรอกชื่อที่ใช้แสดงและชื่อผู้ใช้" };
+  if (!adminId || !displayName) return { error: "กรุณากรอกชื่อที่ใช้แสดง" };
+
+  // Re-assigning the same preset would rewrite every grant, so only a change counts.
+  const presetValue = formData.get("presetId")?.toString() ?? "";
+  const presetChanged = presetValue !== "" && presetValue !== formData.get("currentPresetId")?.toString();
 
   const supabase = await createServerActionSupabaseClient();
   try {
-    await updateAdminUsername(supabase, adminId, username);
+    // First, so that an invalid phone number saves nothing.
+    await updateAdminContactPhone(supabase, adminId, formData.get("contactPhone")?.toString() ?? null);
     await updateAdminDisplayName(supabase, adminId, displayName);
+    if (presetChanged) {
+      await assignPermissionPreset(supabase, adminId, Number(presetValue));
+      revalidatePath("/admin/permissions");
+      revalidatePath(`/admin/permissions/${adminId}`);
+    }
     revalidatePath("/admin/admins");
     return { notice: "บันทึกข้อมูลผู้ดูแลระบบแล้ว" };
   } catch (err) {

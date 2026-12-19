@@ -22,7 +22,7 @@ function makeProfile(overrides: Partial<Profile>): Profile {
     username: "someone",
     display_name: "Someone",
     role: "admin",
-    contact_email: null,
+    contact_phone: null,
     must_change_password: false,
     is_active: true,
     theme_preference: null,

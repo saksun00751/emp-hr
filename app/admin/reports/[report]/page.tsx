@@ -70,7 +70,7 @@ export default async function ReportPage({
         </Button>
       </div>
 
-      <form method="get" className="admin-panel flex flex-wrap items-end gap-3 p-4 sm:p-5">
+      <form key={`${range.from}|${range.to}`} method="get" className="admin-panel flex flex-wrap items-end gap-3 p-4 sm:p-5">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="from">ตั้งแต่วันที่</Label>
           <Input id="from" name="from" type="date" defaultValue={range.from} max={today} />

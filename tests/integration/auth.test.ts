@@ -77,7 +77,7 @@ describe("signInWithUsername", () => {
     const updated = await updateOwnProfile(supabase, {
       username,
       displayName: "สมชาย เจ้าของระบบ",
-      contactEmail: null,
+      contactPhone: null,
     });
 
     expect(updated.display_name).toBe("สมชาย เจ้าของระบบ");

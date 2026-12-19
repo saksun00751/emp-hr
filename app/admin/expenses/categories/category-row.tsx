@@ -77,7 +77,7 @@ export function ExpenseCategoryRow({
                 <DialogHeader>
                   <DialogTitle>แก้ไขหมวดค่าใช้จ่าย</DialogTitle>
                 </DialogHeader>
-                <form action={editAction} className="flex flex-col gap-3">
+                <form key={`${category.name}|${category.sortOrder}`} action={editAction} className="flex flex-col gap-3">
                   <input type="hidden" name="categoryId" value={category.id} />
                   <ExpenseCategoryFields
                     idPrefix={`edit-${category.id}`}

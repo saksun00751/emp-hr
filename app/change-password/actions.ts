@@ -6,13 +6,12 @@ import {
   getCurrentProfile,
   requiresPasswordChange,
 } from "@/lib/auth";
+import { newPasswordError } from "@/lib/password-rules";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 
 export interface ChangePasswordFormState {
   error?: string;
 }
-
-const MIN_PASSWORD_LENGTH = 8;
 
 /**
  * Server Action behind the forced password-change form. Re-checks the
@@ -29,14 +28,9 @@ export async function changePasswordAction(
   const password = formData.get("password")?.toString() ?? "";
   const confirmPassword = formData.get("confirmPassword")?.toString() ?? "";
 
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    return {
-      error: `รหัสผ่านต้องมีความยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`,
-    };
-  }
-
-  if (password !== confirmPassword) {
-    return { error: "รหัสผ่านไม่ตรงกัน" };
+  const invalid = newPasswordError(password, confirmPassword);
+  if (invalid) {
+    return { error: invalid };
   }
 
   const supabase = await createServerActionSupabaseClient();

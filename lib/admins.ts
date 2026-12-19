@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentProfile, usernameToSyntheticEmail, type Profile } from "./auth";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
+import { normalizeContactPhone } from "./contact-phone";
 
 /**
  * Ticket 04: the full Owner-exclusive lifecycle for Admin accounts (create,
@@ -49,19 +50,35 @@ async function requireOwner(supabase: SupabaseClient): Promise<Profile> {
   return profile;
 }
 
+// No 0/O or 1/l/I, so the password can be read out or retyped without mistakes.
+const PASSWORD_UPPERCASE = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const PASSWORD_LOWERCASE = "abcdefghijkmnpqrstuvwxyz";
+const PASSWORD_DIGITS = "23456789";
+const TEMPORARY_PASSWORD_LENGTH = 8;
+
+function randomIndex(length: number): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0] % length;
+}
+
 /**
- * Generates a temporary password for a newly created or reset Admin
- * account. Not intended to be memorable — the recipient is always
- * immediately forced through the change-password flow (ticket 03), so this
- * only needs to satisfy Supabase Auth's password requirements and be
- * unguessable in the short window before it's changed.
+ * Generates an 8-character temporary password for a newly created or reset
+ * Admin account. Short enough to retype; the recipient is forced to change it
+ * on first login (ticket 03). Always has an uppercase letter, a lowercase
+ * letter and a digit.
  */
 export function generateTemporaryPassword(): string {
-  const randomPart = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
-  // Guarantees at least one of each character class Supabase's default
-  // password strength settings could plausibly require, without making the
-  // password predictable (the random part dominates the entropy).
-  return `Tmp-${randomPart}-9`;
+  const groups = [PASSWORD_UPPERCASE, PASSWORD_LOWERCASE, PASSWORD_DIGITS];
+  const all = groups.join("");
+  const characters = groups.map((group) => group[randomIndex(group.length)]);
+  while (characters.length < TEMPORARY_PASSWORD_LENGTH) {
+    characters.push(all[randomIndex(all.length)]);
+  }
+  // Shuffle, so the guaranteed characters are not always in front.
+  for (let i = characters.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1);
+    [characters[i], characters[j]] = [characters[j], characters[i]];
+  }
+  return characters.join("");
 }
 
 export interface AdminAccount {
@@ -69,7 +86,7 @@ export interface AdminAccount {
   username: string;
   display_name: string;
   role: "owner" | "admin";
-  contact_email: string | null;
+  contact_phone: string | null;
   must_change_password: boolean;
   is_active: boolean;
   permission_preset_id: number | null;
@@ -77,7 +94,7 @@ export interface AdminAccount {
 }
 
 const ADMIN_ACCOUNT_COLUMNS =
-  "id, username, display_name, role, contact_email, must_change_password, is_active, permission_preset_id, created_at";
+  "id, username, display_name, role, contact_phone, must_change_password, is_active, permission_preset_id, created_at";
 
 /** Lists every Admin account (not Owners), for the Owner-only admin list UI. */
 export async function listAdmins(
@@ -98,10 +115,31 @@ export async function listAdmins(
   return (data ?? []) as AdminAccount[];
 }
 
+/** Lists every Owner account, shown read-only to Owners. */
+export async function listOwners(
+  supabase: SupabaseClient
+): Promise<AdminAccount[]> {
+  await requireOwner(supabase);
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(ADMIN_ACCOUNT_COLUMNS)
+    .eq("role", "owner")
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []) as AdminAccount[];
+}
+
 export interface CreateAdminInput {
+  /** Defaults to "admin". An Owner has full access to everything. */
+  role?: "admin" | "owner";
   username: string;
   displayName?: string | null;
-  contactEmail?: string | null;
+  contactPhone?: string | null;
 }
 
 export interface CreateAdminResult {
@@ -137,6 +175,8 @@ export async function createAdmin(
     throw new Error("ชื่อที่ใช้แสดงต้องมีความยาวไม่เกิน 100 ตัวอักษร");
   }
 
+  const contactPhone = normalizeContactPhone(input.contactPhone);
+
   const temporaryPassword = generateTemporaryPassword();
   const email = usernameToSyntheticEmail(username);
 
@@ -158,8 +198,8 @@ export async function createAdmin(
     id: userData.user.id,
     username,
     display_name: displayName,
-    role: "admin",
-    contact_email: input.contactEmail ?? null,
+    role: input.role ?? "admin",
+    contact_phone: contactPhone,
     must_change_password: true,
   });
 
@@ -172,6 +212,22 @@ export async function createAdmin(
   }
 
   return { id: userData.user.id, username, temporaryPassword };
+}
+
+export async function updateAdminContactPhone(
+  supabase: SupabaseClient,
+  adminId: string,
+  contactPhoneInput: string | null
+): Promise<AdminAccount> {
+  await requireOwner(supabase);
+  const contactPhone = normalizeContactPhone(contactPhoneInput);
+  const { data, error } = await supabase.from("profiles")
+    .update({ contact_phone: contactPhone })
+    .eq("id", adminId).eq("role", "admin")
+    .select(ADMIN_ACCOUNT_COLUMNS).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("ไม่พบบัญชีผู้ดูแลระบบนี้");
+  return data as AdminAccount;
 }
 
 export async function updateAdminDisplayName(

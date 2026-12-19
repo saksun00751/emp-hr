@@ -226,6 +226,7 @@ export function EditEmployeeDialog({
 
           <div className="min-h-0">
               <form
+                key={JSON.stringify(employee)}
                 action={updateAction}
                 className={section === "access" ? "hidden" : "flex min-h-0 flex-col"}
               >

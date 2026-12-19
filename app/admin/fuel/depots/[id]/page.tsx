@@ -75,7 +75,7 @@ export default async function DepotPage({
           ))}
         </dl>
 
-        <form className="flex flex-wrap items-end gap-3">
+        <form key={`${from}|${to}`} className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
             <Label htmlFor="from">ตั้งแต่</Label>
             <Input id="from" name="from" type="date" defaultValue={from} />

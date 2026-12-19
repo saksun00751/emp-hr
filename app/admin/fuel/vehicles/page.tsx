@@ -42,7 +42,7 @@ export default async function VehicleHistoryPage({
         </div>
       </div>
 
-      <form className="admin-panel flex flex-wrap items-end gap-3 p-4">
+      <form key={`${vehicleId}|${from}|${to}`} className="admin-panel flex flex-wrap items-end gap-3 p-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor="vehicle">รถ</Label>
           <NativeSelect id="vehicle" name="vehicle" defaultValue={vehicleId}>

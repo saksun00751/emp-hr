@@ -1,22 +1,24 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { Ban, KeyRound, MoreHorizontal, Pencil, Power, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { AdminAccount } from "@/lib/admins";
+import type { PermissionPreset } from "@/lib/permissions";
 import { deleteAdminAction, resetAdminPasswordAction, setAdminActiveAction, updateAdminDetailsAction, type AdminsActionState } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { TemporaryPassword } from "./temporary-password";
 
 const initialState: AdminsActionState = {};
 
-export function AdminRow({ admin }: { admin: AdminAccount }) {
+export function AdminRow({ admin, presets }: { admin: AdminAccount; presets: PermissionPreset[] }) {
   const [editing, setEditing] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [activeOpen, setActiveOpen] = useState(false);
@@ -44,7 +46,7 @@ export function AdminRow({ admin }: { admin: AdminAccount }) {
     <li className="group grid gap-4 px-4 py-4 transition-colors hover:bg-secondary/30 sm:px-5 md:grid-cols-[minmax(220px,1.5fr)_minmax(160px,1fr)_110px_40px] md:items-center">
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{initials}</span>
-        <div className="min-w-0"><p className="truncate font-medium text-foreground">{admin.display_name}</p><p className="truncate text-xs text-muted-foreground">@{admin.username}{admin.contact_email ? ` · ${admin.contact_email}` : ""}</p></div>
+        <div className="min-w-0"><p className="truncate font-medium text-foreground">{admin.display_name}</p><p className="truncate text-xs text-muted-foreground">@{admin.username}{admin.contact_phone ? ` · ${admin.contact_phone}` : ""}</p></div>
       </div>
       <div className="flex flex-wrap gap-1.5">
         <Badge className={admin.is_active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"}>{admin.is_active ? "ใช้งานอยู่" : "ปิดใช้งาน"}</Badge>
@@ -65,12 +67,34 @@ export function AdminRow({ admin }: { admin: AdminAccount }) {
       </div>
 
       <Dialog open={editing} onOpenChange={setEditing}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader><DialogTitle>แก้ไขผู้ดูแลระบบ</DialogTitle><DialogDescription>{admin.username} · ปรับชื่อที่ใช้แสดงและชื่อผู้ใช้</DialogDescription></DialogHeader>
-          <form action={editAction} className="space-y-4">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader><DialogTitle>แก้ไขผู้ดูแลระบบ</DialogTitle><DialogDescription>{admin.username} · ปรับชื่อที่ใช้แสดง เบอร์ติดต่อ และชุดสิทธิ์</DialogDescription></DialogHeader>
+          <form
+            key={`${admin.display_name}|${admin.contact_phone}|${admin.permission_preset_id}`}
+            onSubmit={(event) => {
+              // Submitted by hand so React does not reset the fields when saving fails.
+              event.preventDefault();
+              const formData = new FormData(event.currentTarget);
+              startTransition(() => editAction(formData));
+            }}
+            className="space-y-4"
+          >
             <Input type="hidden" name="adminId" value={admin.id} />
+            <Input type="hidden" name="currentPresetId" value={admin.permission_preset_id ?? ""} />
             <div className="space-y-1.5"><Label htmlFor={`display-${admin.id}`}>ชื่อที่ใช้แสดง</Label><Input id={`display-${admin.id}`} name="displayName" defaultValue={admin.display_name} required maxLength={100} /><p className="text-xs text-muted-foreground">ใช้แสดงในระบบและไม่กระทบชื่อที่ใช้เข้าสู่ระบบ</p></div>
-            <div className="space-y-1.5"><Label htmlFor={`username-${admin.id}`}>ชื่อผู้ใช้</Label><Input id={`username-${admin.id}`} name="username" defaultValue={admin.username} required minLength={3} maxLength={30} pattern="[a-zA-Z0-9_-]+" /><p className="text-xs text-muted-foreground">อังกฤษ ตัวเลข ขีดล่าง หรือขีดกลาง ความยาว 3–30 ตัวอักษร</p></div>
+            <div className="space-y-1.5"><Label htmlFor={`username-${admin.id}`}>ชื่อผู้ใช้</Label><Input id={`username-${admin.id}`} value={admin.username} readOnly disabled /><p className="text-xs text-muted-foreground">ใช้เข้าสู่ระบบ แก้ไขไม่ได้</p></div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`phone-${admin.id}`}>เบอร์ติดต่อ <span className="font-normal text-muted-foreground">(ไม่บังคับ)</span></Label>
+              <Input id={`phone-${admin.id}`} name="contactPhone" type="tel" inputMode="tel" autoComplete="off" pattern="[0-9 \-]+" defaultValue={admin.contact_phone ?? ""} placeholder="เช่น 081-234-5678" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`preset-${admin.id}`}>ชุดสิทธิ์</Label>
+              <NativeSelect id={`preset-${admin.id}`} name="presetId" defaultValue={admin.permission_preset_id?.toString() ?? ""} className="h-11 w-full">
+                {admin.permission_preset_id === null && <NativeSelectOption value="">ยังไม่กำหนดชุดสิทธิ์</NativeSelectOption>}
+                {presets.map((preset) => <NativeSelectOption key={preset.id} value={preset.id.toString()}>{preset.name}</NativeSelectOption>)}
+              </NativeSelect>
+              <p className="text-xs text-muted-foreground">การเปลี่ยนชุดจะแทนที่สิทธิ์เดิมทั้งหมด</p>
+            </div>
             {editState.error && <p role="alert" className="text-sm text-destructive">{editState.error}</p>}
             <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setEditing(false)}>ยกเลิก</Button><Button type="submit" disabled={editPending}>{editPending ? "กำลังบันทึก..." : "บันทึกการเปลี่ยนแปลง"}</Button></div>
           </form>
@@ -90,7 +114,8 @@ function ResetAdminDialog({ admin, onOpenChange }: { admin: AdminAccount; onOpen
   const [state, action, pending] = useActionState(resetAdminPasswordAction, initialState);
   return (
     <AlertDialog open onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      {/* minmax(0,1fr) keeps wide content from stretching the grid past the dialog. */}
+      <AlertDialogContent className="grid-cols-[minmax(0,1fr)]">
         <AlertDialogHeader><AlertDialogMedia><KeyRound /></AlertDialogMedia><AlertDialogTitle>รีเซ็ตรหัสผ่านของ {admin.username}?</AlertDialogTitle><AlertDialogDescription>รหัสผ่านเดิมจะใช้ไม่ได้ และผู้ดูแลต้องตั้งรหัสผ่านใหม่เมื่อเข้าสู่ระบบครั้งถัดไป</AlertDialogDescription></AlertDialogHeader>
         {state.temporaryPassword ? <div className="space-y-4"><TemporaryPassword value={state.temporaryPassword} /><Button className="w-full" onClick={() => onOpenChange(false)}>เสร็จสิ้น</Button></div> : <AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><form action={action}><Input type="hidden" name="adminId" value={admin.id} /><Button type="submit" className="w-full" disabled={pending}>{pending ? "กำลังรีเซ็ต..." : "ยืนยันการรีเซ็ต"}</Button></form></AlertDialogFooter>}
         {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}

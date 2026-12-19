@@ -34,6 +34,8 @@ export function TransferDialog({
 }) {
   const { options } = useFuelForm();
   const [state, action, pending] = useActionState<FuelActionState, FormData>(saveTransferWithToast, {});
+  // Fixed at mount: "now" would otherwise give the input a new default on each render.
+  const [initialAt] = useState(() => (transfer ? toLocalInput(transfer.transferredAt) : nowLocalInput()));
   const [fromId, setFromId] = useState(transfer?.fromDepotId ?? defaultDepotId ?? "");
   const [toId, setToId] = useState(transfer?.toDepotId ?? "");
 
@@ -123,7 +125,7 @@ export function TransferDialog({
                 name="transferredAt"
                 type="datetime-local"
                 required
-                defaultValue={transfer ? toLocalInput(transfer.transferredAt) : nowLocalInput()}
+                defaultValue={initialAt}
               />
             </div>
             <div className="flex flex-col gap-1">

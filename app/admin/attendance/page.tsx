@@ -115,7 +115,7 @@ export default async function AttendancePage({
         </div>
       </div>
 
-      <form method="get" className="admin-panel flex flex-wrap items-end gap-3 p-4">
+      <form key={JSON.stringify(filter)} method="get" className="admin-panel flex flex-wrap items-end gap-3 p-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor="from">ตั้งแต่วันที่</Label>
           <Input id="from" name="from" type="date" defaultValue={filter.from} max={today} />

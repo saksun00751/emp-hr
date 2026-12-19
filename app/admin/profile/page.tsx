@@ -52,15 +52,15 @@ export default async function ProfilePage() {
             <dd className="mt-1 text-sm font-medium text-slate-800 dark:text-slate-100">{roleLabel}</dd>
           </div>
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">อีเมลติดต่อ</dt>
-            <dd className="mt-1 text-sm text-slate-600 dark:text-slate-300">{profile.contact_email ?? "ไม่ได้ระบุ"}</dd>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">เบอร์ติดต่อ</dt>
+            <dd className="mt-1 text-sm text-slate-600 dark:text-slate-300">{profile.contact_phone ?? "ไม่ได้ระบุ"}</dd>
           </div>
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">สถานะบัญชี</dt>
             <dd className="mt-1 text-sm text-slate-600 dark:text-slate-300">{profile.is_active ? "ใช้งานอยู่" : "ปิดใช้งานแล้ว"}</dd>
           </div>
           </dl>
-          <EditProfileForm username={profile.username} displayName={profile.display_name} contactEmail={profile.contact_email} />
+          <EditProfileForm username={profile.username} displayName={profile.display_name} contactPhone={profile.contact_phone} />
         </div>
 
         <div>

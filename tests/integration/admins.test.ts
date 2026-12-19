@@ -3,9 +3,11 @@ import {
   createAdmin,
   deleteAdmin,
   listAdmins,
+  listOwners,
   NotOwnerError,
   resetAdminPassword,
   setAdminActive,
+  updateAdminContactPhone,
   updateAdminUsername,
 } from "@/lib/admins";
 import { signInWithUsername, usernameToSyntheticEmail } from "@/lib/auth";
@@ -90,6 +92,40 @@ async function signInAs(username: string, password: string) {
 }
 
 describe("createAdmin", () => {
+  it("lets an Owner create another Owner", async () => {
+    const ownerUsername = uniqueUsername("owner");
+    await seedOwner(ownerUsername, "owner-password-1");
+    const ownerClient = createServerSupabaseClient();
+    await signInWithUsername(ownerUsername, "owner-password-1", ownerClient);
+
+    const { id } = await createAdmin(ownerClient, { role: "owner", username: uniqueUsername("owner2") });
+
+    const created = (await listOwners(ownerClient)).find((owner) => owner.id === id);
+    expect(created?.must_change_password).toBe(true);
+    expect((await listAdmins(ownerClient)).some((admin) => admin.id === id)).toBe(false);
+  });
+
+  it("stores the Contact Phone as bare digits, and rejects an invalid one", async () => {
+    const ownerUsername = uniqueUsername("owner");
+    await seedOwner(ownerUsername, "owner-password-1");
+    const ownerClient = createServerSupabaseClient();
+    await signInWithUsername(ownerUsername, "owner-password-1", ownerClient);
+
+    const { id } = await createAdmin(ownerClient, {
+      username: uniqueUsername("phone"),
+      contactPhone: "081-234-5678",
+    });
+    const created = (await listAdmins(ownerClient)).find((admin) => admin.id === id);
+    expect(created?.contact_phone).toBe("0812345678");
+
+    await expect(
+      createAdmin(ownerClient, { username: uniqueUsername("phone"), contactPhone: "123" })
+    ).rejects.toThrow("10 หลัก");
+
+    expect((await updateAdminContactPhone(ownerClient, id, "089 999 9999")).contact_phone).toBe("0899999999");
+    expect((await updateAdminContactPhone(ownerClient, id, "")).contact_phone).toBeNull();
+  });
+
   it("lets an Owner create a new Admin with a temporary password requiring a change", async () => {
     const ownerUsername = uniqueUsername("owner");
     const ownerPassword = "Owner-Password-1";

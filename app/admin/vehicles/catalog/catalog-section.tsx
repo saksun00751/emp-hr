@@ -123,7 +123,7 @@ function CatalogRow({
         <form action={renameAction} className="flex flex-1 flex-wrap items-center gap-2">
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="id" value={item.id} />
-          <Input name="name" defaultValue={item.name} required aria-label="ชื่อใหม่" className="max-w-xs" />
+          <Input key={item.name} name="name" defaultValue={item.name} required aria-label="ชื่อใหม่" className="max-w-xs" />
           <Button type="submit" size="sm" disabled={renamePending}>
             {renamePending ? "กำลังบันทึก..." : "บันทึก"}
           </Button>

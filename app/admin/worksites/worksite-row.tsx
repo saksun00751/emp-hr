@@ -88,7 +88,7 @@ export function WorksiteRow({
                 <DialogHeader>
                   <DialogTitle>แก้ไขไซต์งาน</DialogTitle>
                 </DialogHeader>
-                <form action={updateAction} className="flex flex-col gap-3">
+                <form key={JSON.stringify(worksite)} action={updateAction} className="flex flex-col gap-3">
                   <Input type="hidden" name="worksiteId" value={worksite.id} />
                   <div className="flex flex-col gap-1">
                     <Label>ชื่อไซต์งาน</Label>

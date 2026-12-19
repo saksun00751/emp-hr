@@ -77,7 +77,7 @@ export function RepairTypeRow({
                 <DialogHeader>
                   <DialogTitle>แก้ไขประเภทการซ่อม</DialogTitle>
                 </DialogHeader>
-                <form action={editAction} className="flex flex-col gap-3">
+                <form key={`${repairType.name}|${repairType.sortOrder}`} action={editAction} className="flex flex-col gap-3">
                   <input type="hidden" name="repairTypeId" value={repairType.id} />
                   <RepairTypeFields
                     idPrefix={`edit-${repairType.id}`}

@@ -22,11 +22,11 @@ const initialState: UpdateOwnProfileFormState = {};
 export function EditProfileForm({
   username,
   displayName,
-  contactEmail,
+  contactPhone,
 }: {
   username: string;
   displayName: string;
-  contactEmail: string | null;
+  contactPhone: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(
@@ -52,7 +52,7 @@ export function EditProfileForm({
             เปลี่ยนชื่อผู้ใช้จะเปลี่ยนชื่อที่ใช้เข้าสู่ระบบครั้งถัดไปด้วย
           </DialogDescription>
         </DialogHeader>
-        <form action={action} className="flex flex-col gap-3">
+        <form key={`${displayName}|${username}|${contactPhone}`} action={action} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <Label htmlFor="displayName" className="text-sm font-medium">ชื่อที่ใช้แสดง</Label>
             <Input id="displayName" name="displayName" defaultValue={displayName} required maxLength={100} autoComplete="name" />
@@ -70,14 +70,17 @@ export function EditProfileForm({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="contactEmail" className="text-sm font-medium">
-              อีเมลติดต่อ (ไม่บังคับ)
+            <Label htmlFor="contactPhone" className="text-sm font-medium">
+              เบอร์ติดต่อ (ไม่บังคับ)
             </Label>
             <Input
-              id="contactEmail"
-              name="contactEmail"
-              type="email"
-              defaultValue={contactEmail ?? ""}
+              id="contactPhone"
+              name="contactPhone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              pattern="[0-9 \-]+"
+              defaultValue={contactPhone ?? ""}
             />
           </div>
           {state.error && (

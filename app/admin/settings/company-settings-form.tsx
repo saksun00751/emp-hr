@@ -63,7 +63,7 @@ export function CompanySettingsForm({
         <DialogHeader>
           <DialogTitle>แก้ไขตั้งค่าเว็บไซต์</DialogTitle>
         </DialogHeader>
-        <form action={action} className="grid w-full gap-5 sm:grid-cols-2">
+        <form key={`${settings.company_name}|${settings.site_title}`} action={action} className="grid w-full gap-5 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <Label htmlFor="companyName" className="text-sm font-medium">
               ชื่อเว็บไซต์

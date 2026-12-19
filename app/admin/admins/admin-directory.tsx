@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import { Search, ShieldCheck, UserCheck, UserRoundX } from "lucide-react";
 import type { AdminAccount } from "@/lib/admins";
+import type { PermissionPreset } from "@/lib/permissions";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { AdminRow } from "./admin-row";
 
 type StatusFilter = "all" | "active" | "inactive" | "pending";
 
-export function AdminDirectory({ admins }: { admins: AdminAccount[] }) {
+export function AdminDirectory({ admins, presets }: { admins: AdminAccount[]; presets: PermissionPreset[] }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const activeCount = admins.filter((admin) => admin.is_active).length;
@@ -17,7 +18,7 @@ export function AdminDirectory({ admins }: { admins: AdminAccount[] }) {
   const filtered = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase("th");
     return admins.filter((admin) => {
-      const matchesQuery = !keyword || [admin.display_name, admin.username, admin.contact_email]
+      const matchesQuery = !keyword || [admin.display_name, admin.username, admin.contact_phone]
         .some((value) => value?.toLocaleLowerCase("th").includes(keyword));
       const matchesStatus = status === "all" || (status === "active" && admin.is_active) ||
         (status === "inactive" && !admin.is_active) || (status === "pending" && admin.must_change_password);
@@ -37,7 +38,7 @@ export function AdminDirectory({ admins }: { admins: AdminAccount[] }) {
         <label className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <span className="sr-only">ค้นหาผู้ดูแลระบบ</span>
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ค้นหาชื่อที่ใช้แสดง ชื่อผู้ใช้ หรืออีเมล" className="h-11 bg-card pl-9" />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ค้นหาชื่อที่ใช้แสดง ชื่อผู้ใช้ หรือเบอร์ติดต่อ" className="h-11 bg-card pl-9" />
         </label>
         <NativeSelect aria-label="กรองตามสถานะบัญชี" value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="bg-card">
           <NativeSelectOption value="all">ทุกสถานะ</NativeSelectOption>
@@ -57,7 +58,7 @@ export function AdminDirectory({ admins }: { admins: AdminAccount[] }) {
             <span>ผู้ดูแลระบบ</span><span>สถานะ</span><span>สร้างเมื่อ</span><span className="sr-only">การจัดการ</span>
           </div>
           <ul className="divide-y divide-border">
-            {filtered.map((admin) => <AdminRow key={admin.id} admin={admin} />)}
+            {filtered.map((admin) => <AdminRow key={admin.id} admin={admin} presets={presets} />)}
           </ul>
         </div>
       ) : (

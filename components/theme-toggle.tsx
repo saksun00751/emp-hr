@@ -1,7 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { setThemeAction, type ThemeActionState } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,12 +14,8 @@ const initialState: ThemeActionState = {};
  * it appears on every route under /admin (currently /admin, /admin/admins,
  * /admin/permissions).
  *
- * `initialPreference` is the server-known value from the signed-in
- * account's `profiles.theme_preference` (`null` if never set). The
- * `useEffect` below re-syncs displayed state from the actual `<html>`
- * class on mount, since for a `null` preference the *real* initial state
- * was decided client-side by app/layout.tsx's inline script (from OS
- * `prefers-color-scheme`), not by this component or its prop.
+ * `initialPreference` is the signed-in account's
+ * `profiles.theme_preference`; `null` (never set) means light.
  */
 export function ThemeToggle({
   initialPreference,
@@ -33,18 +29,6 @@ export function ThemeToggle({
     initialState
   );
   const [isDark, setIsDark] = useState(initialPreference === "dark");
-
-  useEffect(() => {
-    // Syncing with app/layout.tsx's inline script, which sets the <html>
-    // class *before* React hydrates (reading OS `prefers-color-scheme`
-    // when `initialPreference` is null) -- an external system React
-    // doesn't know about. This corrects displayed state to match that
-    // pre-React DOM mutation exactly once on mount; it deliberately
-    // doesn't run again after, so it isn't the cascading-render pattern
-    // the set-state-in-effect rule normally warns about.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsDark(document.documentElement.classList.contains("dark"));
-  }, []);
 
   const next: "light" | "dark" = isDark ? "light" : "dark";
 

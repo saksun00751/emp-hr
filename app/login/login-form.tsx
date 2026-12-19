@@ -5,6 +5,7 @@ import { loginAction, type LoginFormState } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/password-input";
 
 const initialState: LoginFormState = {};
 
@@ -31,10 +32,9 @@ export function LoginForm() {
         <Label htmlFor="password">
           รหัสผ่าน
         </Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           className="h-12 bg-white shadow-sm dark:bg-slate-900"

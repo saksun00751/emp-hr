@@ -50,7 +50,7 @@ export default async function FuelAuditPage({
         </div>
       </div>
 
-      <form className="admin-panel flex flex-wrap items-end gap-3 p-4">
+      <form key={`${table}|${who}|${from}|${to}`} className="admin-panel flex flex-wrap items-end gap-3 p-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor="table">ประเภทข้อมูล</Label>
           <NativeSelect id="table" name="table" defaultValue={table ?? ""}>

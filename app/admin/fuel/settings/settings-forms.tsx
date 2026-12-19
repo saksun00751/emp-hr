@@ -73,7 +73,7 @@ export function FuelTypeCard({
         >
           <input type="hidden" name="id" value={fuelType.id} />
           <input type="hidden" name="isActive" value={String(fuelType.isActive)} />
-          <Input name="name" defaultValue={fuelType.name} required autoFocus />
+          <Input key={fuelType.name} name="name" defaultValue={fuelType.name} required autoFocus />
           <Button size="icon" aria-label="บันทึกชื่อ" disabled={saving}><Check /></Button>
           <Button type="button" size="icon" variant="ghost" aria-label="ยกเลิก" onClick={() => setEditing(false)}><X /></Button>
         </form>

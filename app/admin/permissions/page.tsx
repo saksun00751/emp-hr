@@ -103,7 +103,7 @@ export default async function PermissionsPage() {
                       </span>
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-foreground">{admin.display_name}</p>
-                        <p className="truncate text-sm text-muted-foreground">@{admin.username}{admin.contact_email ? ` · ${admin.contact_email}` : ""}</p>
+                        <p className="truncate text-sm text-muted-foreground">@{admin.username}{admin.contact_phone ? ` · ${admin.contact_phone}` : ""}</p>
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 sm:justify-end">

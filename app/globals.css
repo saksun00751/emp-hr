@@ -9,11 +9,8 @@
  * `prefers-color-scheme` only -- is overridden here to key off a `.dark`
  * class on `<html>` instead (Tailwind v4's documented class-based
  * strategy: https://tailwindcss.com/docs/dark-mode). See app/layout.tsx
- * for how that class gets there: rendered server-side from the signed-in
- * account's stored preference when one exists, or (no preference stored
- * yet) added client-side from `prefers-color-scheme` by a small inline
- * script before first paint -- so "no preference set" still means
- * "matches your OS," per CONTEXT.md's Theming decision.
+ * for how that class gets there: rendered server-side only when the
+ * signed-in account has chosen dark, so the default is light.
  */
 @custom-variant dark (&:where(.dark, .dark *));
 

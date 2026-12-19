@@ -61,7 +61,7 @@ export default async function FuelReportsPage({
         </div>
       </div>
 
-      <form className="admin-panel flex flex-wrap items-end gap-3 p-4 sm:p-5">
+      <form key={`${range.from}|${range.to}`} className="admin-panel flex flex-wrap items-end gap-3 p-4 sm:p-5">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="from">ตั้งแต่วันที่</Label>
           <Input id="from" name="from" type="date" defaultValue={range.from} max={today} />

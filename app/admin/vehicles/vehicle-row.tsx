@@ -107,7 +107,7 @@ export function VehicleRow({
                 <DialogHeader>
                   <DialogTitle>แก้ไขข้อมูลรถ</DialogTitle>
                 </DialogHeader>
-                <form action={updateAction} className="flex flex-col gap-3">
+                <form key={JSON.stringify(vehicle)} action={updateAction} className="flex flex-col gap-3">
                   <Input type="hidden" name="vehicleId" value={vehicle.id} />
                   <VehicleCatalogFields
                     catalogs={catalogs}

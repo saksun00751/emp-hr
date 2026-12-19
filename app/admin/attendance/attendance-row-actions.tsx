@@ -72,7 +72,7 @@ export function AttendanceRowActions({
             <DialogHeader>
               <DialogTitle>แก้ไขเวลา · {record.personName}</DialogTitle>
             </DialogHeader>
-            <form action={updateAction} className="flex flex-col gap-3">
+            <form key={`${record.clockInLocal}|${record.clockOutLocal}`} action={updateAction} className="flex flex-col gap-3">
               <input type="hidden" name="recordId" value={record.id} />
               <div className="flex flex-col gap-1">
                 <Label htmlFor={`in-${record.id}`}>เวลาเข้างาน</Label>
