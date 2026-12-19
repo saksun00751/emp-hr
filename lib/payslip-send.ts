@@ -60,3 +60,81 @@ export function isSendable(row: { payslip: PayslipStatus | null }): boolean {
 export function isFailed(row: { payslip: PayslipStatus | null }): boolean {
   return isSendable(row) && row.payslip!.sendError !== null;
 }
+
+/** Shared by the upload server code and the bulk-upload review dialog. */
+export const PAYSLIP_FILE_RULES: Record<string, { fileType: PayslipFileType; extension: string; maxBytes: number }> = {
+  "application/pdf": { fileType: "pdf", extension: "pdf", maxBytes: 10 * 1024 * 1024 },
+  // LINE's image message preview must be <= 1 MB and we reuse one URL for both.
+  "image/jpeg": { fileType: "image", extension: "jpg", maxBytes: 1024 * 1024 },
+  "image/png": { fileType: "image", extension: "png", maxBytes: 1024 * 1024 },
+};
+
+/** Why this file cannot be a Payslip, or null when it can. */
+export function checkPayslipFile(mime: string, size: number): string | null {
+  const rule = PAYSLIP_FILE_RULES[mime];
+  if (!rule) return "รองรับเฉพาะไฟล์ PDF, JPG หรือ PNG";
+  if (size <= 0) return "ไฟล์สลิปเงินเดือนว่างเปล่า";
+  if (size <= rule.maxBytes) return null;
+  return rule.fileType === "pdf" ? "ไฟล์ PDF สลิปเงินเดือนต้องมีขนาดไม่เกิน 10 MB" : "รูปสลิปเงินเดือนต้องมีขนาดไม่เกิน 1 MB";
+}
+
+/**
+ * Employees whose code appears in the file name. `-`, `_` and spaces inside a
+ * code are interchangeable or optional; letters or digits may not touch the
+ * code, so VSC-100 never matches a VSC-1000 file.
+ */
+export function matchPayslipFile(fileName: string, rows: { personId: string; employeeCode: string }[]): string[] {
+  return rows
+    .filter(({ employeeCode }) => {
+      const parts = employeeCode.split(/[-_ ]+/).filter(Boolean);
+      if (parts.length === 0) return false;
+      const code = parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[-_ ]?");
+      return new RegExp(`(?<![a-z0-9])${code}(?![a-z0-9])`, "i").test(fileName);
+    })
+    .map((row) => row.personId);
+}
+
+export type PayslipBucket = "missing" | "waiting" | "sent" | "failed";
+
+/** The single status an Employee's month is counted and filtered under. */
+export function payslipBucket(row: { payslip: PayslipStatus | null }): PayslipBucket {
+  if (!row.payslip) return "missing";
+  if (row.payslip.sentAt) return "sent";
+  return row.payslip.sendError ? "failed" : "waiting";
+}
+
+/** ("2026-12", 1) -> "2027-01". */
+export function shiftMonth(month: string, delta: number): string {
+  const [year, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, m - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+const THAI_MONTH_ABBREVIATIONS = [
+  "ม.?ค", "ก.?พ", "มี.?ค", "เม.?ย", "พ.?ค", "มิ.?ย",
+  "ก.?ค", "ส.?ค", "ก.?ย", "ต.?ค", "พ.?ย", "ธ.?ค",
+];
+
+/**
+ * The month a file name mentions when it is not the selected one, so the admin
+ * can catch a slip dragged into the wrong pay period; null when the name has no
+ * recognisable month or agrees. Understands YYYY-MM, MM-YYYY (either era) and
+ * Thai month names; a Thai name is compared by month only.
+ */
+export function otherMonthInFileName(fileName: string, month: string): string | null {
+  const [year, selected] = month.split("-").map(Number);
+  const yearFirst = /(?<!\d)(20\d\d|25\d\d)[-_. ]?(0[1-9]|1[0-2])(?!\d)/.exec(fileName);
+  const monthFirst = /(?<!\d)(0[1-9]|1[0-2])[-_. ](20\d\d|25\d\d)(?!\d)/.exec(fileName);
+  const found = yearFirst ? [yearFirst[1], yearFirst[2]] : monthFirst ? [monthFirst[2], monthFirst[1]] : null;
+  if (found) {
+    const foundYear = Number(found[0]) > 2400 ? Number(found[0]) - 543 : Number(found[0]);
+    if (foundYear === year && Number(found[1]) === selected) return null;
+    return payPeriodLabel(`${foundYear}-${found[1]}`);
+  }
+  // An abbreviation must stand alone, otherwise ordinary words would contain it.
+  const index = THAI_MONTHS.findIndex(
+    (name, i) =>
+      fileName.includes(name) ||
+      new RegExp(`(?<![ก-๙])${THAI_MONTH_ABBREVIATIONS[i]}\\.?(?![ก-๙])`).test(fileName)
+  );
+  return index === -1 || index + 1 === selected ? null : THAI_MONTHS[index];
+}

@@ -50,7 +50,7 @@ export default async function PayslipsPage({ searchParams }: { searchParams: Pro
           <p className="admin-eyebrow">เงินเดือน</p>
           <h1 className="text-3xl font-semibold tracking-tight">สลิปเงินเดือน</h1>
           <p className="text-sm text-muted-foreground">
-            เลือกเดือน แนบไฟล์ PDF หรือรูปภาพให้พนักงานแต่ละคน แล้วกดส่งสลิปทาง LINE
+            เลือกเดือน ลากไฟล์สลิปมาวาง แล้วกดส่งให้พนักงานทาง LINE
           </p>
         </div>
       </div>
