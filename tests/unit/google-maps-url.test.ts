@@ -21,6 +21,21 @@ describe("parseLocationText", () => {
     expect(parseLocationText(url)).toEqual(BANGKOK);
   });
 
+  it.each([
+    "https://www.google.com/maps/place/19%C2%B055'53.7%22N+99%C2%B051'50.0%22E/@19.9311605,99.8637163,17z",
+    `19°55'53.7"N 99°51'50.0"E`,
+  ])("อ่านพิกัดแบบองศา ก่อนพิกัดกลางจอ: %s", (text) => {
+    expect(parseLocationText(text)).toEqual({ latitude: 19.931583, longitude: 99.863889 });
+  });
+
+  it("องศาซีกใต้และตะวันตกเป็นค่าลบ", () => {
+    expect(parseLocationText(`33°52'00.0"S 70°30'00.0"W`)).toEqual({ latitude: -33.866667, longitude: -70.5 });
+  });
+
+  it("ไม่รับองศาที่นาทีเกิน 59", () => {
+    expect(parseLocationText(`19°75'00.0"N 99°51'50.0"E`)).toBeNull();
+  });
+
   it("อ่านพิกัดติดลบ", () => {
     expect(parseLocationText("-33.8688,151.2093")).toEqual({ latitude: -33.8688, longitude: 151.2093 });
   });
