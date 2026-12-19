@@ -14,9 +14,9 @@ import {
 const TODAY = "2026-09-23";
 
 describe("normalizeAttendanceFilter", () => {
-  it("defaults to the current month up to today", () => {
+  it("defaults to today", () => {
     expect(normalizeAttendanceFilter({}, TODAY)).toEqual({
-      from: "2026-09-01", to: TODAY, personId: null, worksiteId: null, status: "all",
+      from: TODAY, to: TODAY, personId: null, worksiteId: null, status: "all",
     });
   });
 
@@ -26,7 +26,11 @@ describe("normalizeAttendanceFilter", () => {
   });
 
   it("rejects malformed and impossible dates", () => {
-    expect(normalizeAttendanceFilter({ from: "2026-02-30", to: "nope" }, TODAY)).toMatchObject({ from: "2026-09-01", to: TODAY });
+    expect(normalizeAttendanceFilter({ from: "2026-02-30", to: "nope" }, TODAY)).toMatchObject({ from: TODAY, to: TODAY });
+  });
+
+  it("shows the single end day when only `to` is given", () => {
+    expect(normalizeAttendanceFilter({ to: "2026-09-10" }, TODAY)).toMatchObject({ from: "2026-09-10", to: "2026-09-10" });
   });
 
   it("clamps the range to MAX_RANGE_DAYS, keeping the end date", () => {

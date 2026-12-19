@@ -89,8 +89,8 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 }
 
 /**
- * Turns raw URL search params into a safe filter. Defaults to the current
- * Bangkok month up to today; swaps a reversed range; clamps the range to
+ * Turns raw URL search params into a safe filter. Defaults to today
+ * (Bangkok); a missing `from` means the single day `to`; swaps a reversed range; clamps the range to
  * {@link MAX_RANGE_DAYS} (keeping `to`). Pure — unit-tested.
  */
 export function normalizeAttendanceFilter(
@@ -100,7 +100,7 @@ export function normalizeAttendanceFilter(
   let from = firstParam(raw.from) ?? "";
   let to = firstParam(raw.to) ?? "";
   if (!isValidDate(to)) to = today;
-  if (!isValidDate(from)) from = `${today.slice(0, 8)}01`;
+  if (!isValidDate(from)) from = to;
   if (from > to) [from, to] = [to, from];
   if (daysBetween(from, to) >= MAX_RANGE_DAYS) from = addDays(to, -(MAX_RANGE_DAYS - 1));
 
