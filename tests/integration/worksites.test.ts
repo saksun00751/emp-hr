@@ -23,7 +23,7 @@ function uniqueUsername(prefix: string) {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-const VALID_URL = "https://www.google.com/maps/@13.7563,100.5018,15z";
+const VALID_URL = "https://www.google.com/maps/search/?api=1&query=13.7563,100.5018";
 
 async function seedOwner(username: string, password: string) {
   const admin = createServiceRoleSupabaseClient();
@@ -70,7 +70,8 @@ async function signInAs(username: string, password: string) {
 function minimalInput(overrides: Partial<CreateWorksiteInput> = {}): CreateWorksiteInput {
   return {
     name: overrides.name ?? "สำนักงานใหญ่",
-    googleMapsUrl: overrides.googleMapsUrl ?? VALID_URL,
+    latitude: overrides.latitude ?? 13.7563,
+    longitude: overrides.longitude ?? 100.5018,
     radiusMeters: overrides.radiusMeters ?? 100,
     enforceRadius: overrides.enforceRadius ?? true,
   };
@@ -84,13 +85,14 @@ async function ownerClient() {
 }
 
 describe("createWorksite", () => {
-  it("lets an Owner create a Worksite, parsing lat/lng from the URL", async () => {
+  it("lets an Owner create a Worksite and generates its Google Maps URL", async () => {
     const owner = await ownerClient();
     const worksite = await createWorksite(owner, minimalInput({ name: "คลังสินค้า A" }));
     expect(worksite.name).toBe("คลังสินค้า A");
     expect(worksite.latitude).toBeCloseTo(13.7563);
     expect(worksite.longitude).toBeCloseTo(100.5018);
     expect(worksite.isActive).toBe(true);
+    expect(worksite.googleMapsUrl).toBe(VALID_URL);
   });
 
   it("lets an Admin granted worksites:create create a Worksite", async () => {
@@ -122,6 +124,17 @@ describe("createWorksite", () => {
       radius_meters: 100,
     }).select();
     expect(data ?? []).toHaveLength(0);
+  });
+
+  it.each([
+    [NaN, 100],
+    [95, 100],
+    [13, 200],
+  ])("rejects coordinates %s, %s", async (latitude, longitude) => {
+    const owner = await ownerClient();
+    await expect(createWorksite(owner, minimalInput({ latitude, longitude }))).rejects.toThrow(
+      "กรุณาปักหมุดตำแหน่งไซต์งาน"
+    );
   });
 
   it("rejects a radius below 10 meters", async () => {
@@ -186,12 +199,13 @@ describe("listWorksites / getWorksite", () => {
 });
 
 describe("updateWorksite", () => {
-  it("lets an Owner update a Worksite's details, including re-parsing a new URL", async () => {
+  it("lets an Owner update a Worksite's details, and position", async () => {
     const owner = await ownerClient();
     const worksite = await createWorksite(owner, minimalInput({ name: "Before" }));
     const updated = await updateWorksite(owner, worksite.id, {
       name: "After",
-      googleMapsUrl: "https://www.google.com/maps/@-33.8688,151.2093,12z",
+      latitude: -33.8688,
+      longitude: 151.2093,
       radiusMeters: 250,
       enforceRadius: false,
     });
@@ -200,6 +214,7 @@ describe("updateWorksite", () => {
     expect(updated.longitude).toBeCloseTo(151.2093);
     expect(updated.radiusMeters).toBe(250);
     expect(updated.enforceRadius).toBe(false);
+    expect(updated.googleMapsUrl).toBe("https://www.google.com/maps/search/?api=1&query=-33.8688,151.2093");
   });
 
   it("denies an Admin without worksites:update, both in service and via RLS", async () => {

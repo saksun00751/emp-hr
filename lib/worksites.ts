@@ -1,15 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
-import { parseLocationText } from "./google-maps-url";
+import { isValidCoordinates } from "./google-maps-url";
 
 export { PermissionDeniedError } from "./permissions";
 
 /**
- * Worksites (CONTEXT.md: Worksite; grill 2026-09-17). Config-only — this
- * system stores name, parsed lat/lng, radius, and the enforce_radius
- * toggle; it does not build check-in/out itself (External App's job, see
- * CONTEXT.md decisions log). Gated by the standalone `worksites`
+ * Worksites (CONTEXT.md: Worksite; grill 2026-09-17). Stores name,
+ * lat/lng, radius and the enforce_radius toggle; Clock In/Out in
+ * lib/attendance.ts geofences against them. Gated by the standalone `worksites`
  * permission-matrix resource, same two-layer pattern as
  * `lib/vehicles.ts`: `requireCan` here, `worksites_*` RLS as the second
  * gate on the caller's own client. Writes route through the service-role
@@ -63,7 +62,8 @@ function toWorksite(row: WorksiteRow): Worksite {
 
 export interface CreateWorksiteInput {
   name: string;
-  googleMapsUrl: string;
+  latitude: number;
+  longitude: number;
   radiusMeters: number;
   enforceRadius: boolean;
 }
@@ -74,22 +74,27 @@ function requireWorksiteFields(input: CreateWorksiteInput) {
   const name = input.name.trim();
   if (!name) throw new Error("กรุณากรอกชื่อไซต์งาน");
 
-  const coordinates = parseLocationText(input.googleMapsUrl);
-  if (!coordinates) {
-    throw new Error(
-      "กรุณาวาง URL แผนที่ Google Maps ที่มีพิกัดในรูปแบบ @ละติจูด,ลองจิจูด (เช่น .../maps/@13.7563,100.5018,15z)"
-    );
+  const { latitude, longitude, radiusMeters } = input;
+  if (!isValidCoordinates(latitude, longitude)) {
+    throw new Error("กรุณาปักหมุดตำแหน่งไซต์งาน");
   }
 
   if (
-    !Number.isFinite(input.radiusMeters) ||
-    input.radiusMeters < MIN_RADIUS_METERS ||
-    input.radiusMeters > MAX_RADIUS_METERS
+    !Number.isInteger(radiusMeters) ||
+    radiusMeters < MIN_RADIUS_METERS ||
+    radiusMeters > MAX_RADIUS_METERS
   ) {
     throw new Error(`กรุณากรอกรัศมีระหว่าง ${MIN_RADIUS_METERS}-${MAX_RADIUS_METERS} เมตร`);
   }
 
-  return { name, coordinates };
+  return {
+    name,
+    latitude,
+    longitude,
+    radius_meters: radiusMeters,
+    enforce_radius: input.enforceRadius,
+    google_maps_url: `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`,
+  };
 }
 
 /** Lists every active Worksite. Requires `worksites:read`. */
@@ -136,19 +141,12 @@ export async function createWorksite(
 ): Promise<Worksite> {
   await requireCan(supabase, "create");
 
-  const { name, coordinates } = requireWorksiteFields(input);
+  const fields = requireWorksiteFields(input);
 
   const serviceRole = createServiceRoleSupabaseClient();
   const { data, error } = await serviceRole
     .from("worksites")
-    .insert({
-      name,
-      google_maps_url: input.googleMapsUrl.trim(),
-      latitude: coordinates.latitude,
-      longitude: coordinates.longitude,
-      radius_meters: input.radiusMeters,
-      enforce_radius: input.enforceRadius,
-    })
+    .insert(fields)
     .select(WORKSITE_COLUMNS)
     .single();
 
@@ -167,20 +165,12 @@ export async function updateWorksite(
 ): Promise<Worksite> {
   await requireCan(supabase, "update");
 
-  const { name, coordinates } = requireWorksiteFields(input);
+  const fields = requireWorksiteFields(input);
 
   const serviceRole = createServiceRoleSupabaseClient();
   const { data, error } = await serviceRole
     .from("worksites")
-    .update({
-      name,
-      google_maps_url: input.googleMapsUrl.trim(),
-      latitude: coordinates.latitude,
-      longitude: coordinates.longitude,
-      radius_meters: input.radiusMeters,
-      enforce_radius: input.enforceRadius,
-      updated_at: new Date().toISOString(),
-    })
+    .update({ ...fields, updated_at: new Date().toISOString() })
     .eq("id", id)
     .select(WORKSITE_COLUMNS)
     .single();

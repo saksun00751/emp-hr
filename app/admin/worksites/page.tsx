@@ -3,8 +3,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { listWorksites, PermissionDeniedError } from "@/lib/worksites";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
-import { CreateWorksiteForm } from "./create-worksite-form";
-import { WorksiteRow } from "./worksite-row";
+import { WorksiteManager } from "./worksite-manager";
 
 export const metadata = {
   title: "ไซต์งาน",
@@ -43,31 +42,12 @@ export default async function WorksitesPage() {
 
   return (
     <div className="admin-page">
-      <div className="admin-page-header">
-        <div className="flex flex-col gap-2">
-          <p className="admin-eyebrow">ไซต์งาน</p>
-          <h1 className="text-3xl font-semibold tracking-tight">ไซต์งาน</h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            ตำแหน่งและรัศมีสำหรับ Check-in/Check-out (ใช้งานจริงผ่าน External App)
-          </p>
-        </div>
-        {canCreate && <CreateWorksiteForm />}
-      </div>
-
-      {worksites.length === 0 ? (
-        <p className="admin-empty">ยังไม่มีไซต์งาน</p>
-      ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {worksites.map((worksite) => (
-            <WorksiteRow
-              key={worksite.id}
-              worksite={worksite}
-              canUpdate={canUpdate}
-              canDelete={canDelete}
-            />
-          ))}
-        </ul>
-      )}
+      <WorksiteManager
+        worksites={worksites}
+        canCreate={canCreate}
+        canUpdate={canUpdate}
+        canDelete={canDelete}
+      />
     </div>
   );
 }
