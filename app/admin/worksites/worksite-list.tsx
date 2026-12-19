@@ -16,6 +16,16 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
+// Scrolls only the list box, never the page (on mobile the map sits above it).
+function reveal(item: HTMLLIElement | null) {
+  if (!item) return;
+  const list = item.parentElement!;
+  const top = item.offsetTop - list.offsetTop;
+  if (top < list.scrollTop || top + item.offsetHeight > list.scrollTop + list.clientHeight) {
+    list.scrollTop = top;
+  }
+}
+
 export function WorksiteList({
   worksites,
   selectedId,
@@ -57,7 +67,7 @@ export function WorksiteList({
         {shown.map((worksite) => {
           const selected = worksite.id === selectedId;
           return (
-            <li key={worksite.id} className={selected ? "bg-primary/5" : undefined}>
+            <li key={worksite.id} ref={selected ? reveal : undefined} className={selected ? "bg-primary/5" : undefined}>
               <button
                 type="button"
                 aria-pressed={selected}
