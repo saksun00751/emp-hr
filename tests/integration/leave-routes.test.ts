@@ -8,6 +8,12 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 
 // Requests and seeded balances must fall in the same year, and getBalance reads the current one.
 const YEAR = new Date().getFullYear();
+/** day(1) is the first Monday of October, so day(1)..day(6) never include a Sunday. */
+function day(n: number): string {
+  const date = new Date(Date.UTC(YEAR, 9, 1));
+  date.setUTCDate(1 + ((8 - date.getUTCDay()) % 7) + n - 1);
+  return date.toISOString().slice(0, 10);
+}
 
 /**
  * Route Handler integration tests for Leave, reusing the pattern
@@ -81,8 +87,8 @@ describe("POST /api/employee-app/leave/requests", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           leave_type_id: leaveTypeId,
-          start_date: `${YEAR}-10-01`,
-          end_date: `${YEAR}-10-01`,
+          start_date: day(1),
+          end_date: day(1),
           reason: "ลากิจ",
         }),
       })
@@ -102,8 +108,8 @@ describe("POST /api/employee-app/leave/requests", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           leave_type_id: leaveTypeId,
-          start_date: `${YEAR}-10-01`,
-          end_date: `${YEAR}-10-05`,
+          start_date: day(1),
+          end_date: day(5),
           reason: "ลาพักร้อน",
         }),
       })
@@ -121,7 +127,7 @@ describe("POST /api/employee-app/leave/requests", () => {
       authedRequest("http://localhost/api/employee-app/leave/requests", token, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ leave_type_id: leaveTypeId, start_date: `${YEAR}-10-01` }),
+        body: JSON.stringify({ leave_type_id: leaveTypeId, start_date: day(1) }),
       })
     );
 
@@ -138,8 +144,8 @@ describe("GET /api/employee-app/leave/requests", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           leave_type_id: leaveTypeId,
-          start_date: `${YEAR}-10-01`,
-          end_date: `${YEAR}-10-01`,
+          start_date: day(1),
+          end_date: day(1),
           reason: "ลากิจ",
         }),
       })
@@ -164,8 +170,8 @@ describe("POST /api/employee-app/leave/requests/:id/cancel", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           leave_type_id: leaveTypeId,
-          start_date: `${YEAR}-10-01`,
-          end_date: `${YEAR}-10-01`,
+          start_date: day(1),
+          end_date: day(1),
           reason: "ลากิจ",
         }),
       })

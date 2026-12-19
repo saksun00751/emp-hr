@@ -1,5 +1,7 @@
 import { getHistory, type AttendanceRecord } from "./attendance";
 import { getBalance, listRequests, type LeaveBalance, type LeaveRequest } from "./leave";
+import { countLeaveDays } from "./leave-quota";
+import { holidayDates } from "./holidays";
 
 export const DEFAULT_WEEKLY_TARGET_HOURS = 48;
 
@@ -64,17 +66,31 @@ function approvedLeaveDates(requests: LeaveRequest[], month: string): string[] {
   return [...dates].sort();
 }
 
+/** Working dates on leave, and their total where a half day counts 0.5. */
+function leaveInMonth(requests: LeaveRequest[], month: string, holidays: ReadonlySet<string>) {
+  const leaveDates = approvedLeaveDates(requests, month).filter(
+    (date) => countLeaveDays(date, date, "full", holidays) > 0
+  );
+  const leaveDays = leaveDates.reduce((total, date) => {
+    const covering = requests.filter((r) => r.status === "approved" && r.startDate <= date && r.endDate >= date);
+    const share = covering.reduce((sum, r) => sum + (r.dayPart === "full" ? 1 : 0.5), 0);
+    return total + Math.min(1, share);
+  }, 0);
+  return { leaveDates, leaveDays };
+}
+
 /** Builds the exact monthly payload consumed by the V-Connect statistics screen. */
 export function buildEmployeeStats(
   month: string,
   attendance: AttendanceRecord[],
   leaveRequests: LeaveRequest[],
   leaveBalance: LeaveBalance[],
-  weeklyTargetHours = DEFAULT_WEEKLY_TARGET_HOURS
+  weeklyTargetHours = DEFAULT_WEEKLY_TARGET_HOURS,
+  holidays: ReadonlySet<string> = new Set()
 ): EmployeeStats {
   const { days } = monthRange(month);
   const workDates = [...new Set(attendance.map((record) => record.workDate.slice(0, 10)))].sort();
-  const leaveDates = approvedLeaveDates(leaveRequests, month);
+  const { leaveDates, leaveDays } = leaveInMonth(leaveRequests, month, holidays);
   const totalMinutes = attendance.reduce(
     (total, record) => total + minutesBetween(record.clockInAt, record.clockOutAt),
     0
@@ -97,7 +113,7 @@ export function buildEmployeeStats(
     month,
     workDays: workDates.length,
     totalMinutes,
-    leaveDays: leaveDates.length,
+    leaveDays,
     recordCount: attendance.length,
     workDates,
     leaveDates,
@@ -109,10 +125,11 @@ export function buildEmployeeStats(
 
 export async function getEmployeeStats(personId: string, month: string): Promise<EmployeeStats> {
   const range = monthRange(month);
-  const [attendance, leaveRequests, leaveBalance] = await Promise.all([
+  const [attendance, leaveRequests, leaveBalance, holidays] = await Promise.all([
     getHistory(personId, range),
     listRequests(personId),
     getBalance(personId),
+    holidayDates(range.from, range.to),
   ]);
-  return buildEmployeeStats(month, attendance, leaveRequests, leaveBalance);
+  return buildEmployeeStats(month, attendance, leaveRequests, leaveBalance, DEFAULT_WEEKLY_TARGET_HOURS, holidays);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asOfForYear, bangkokToday, carriedDays, leaveYearOf, serviceYears, tierDays } from "@/lib/leave-quota";
+import { asOfForYear, bangkokToday, carriedDays, countLeaveDays, leaveYearOf, serviceYears, tierDays } from "@/lib/leave-quota";
 
 const tiers = [{ minYears: 3, days: 8 }, { minYears: 1, days: 6 }];
 
@@ -37,5 +37,22 @@ describe("leave quota rules", () => {
   it("rejects a request that crosses years", () => {
     expect(leaveYearOf("2027-01-04", "2027-01-05")).toBe(2027);
     expect(() => leaveYearOf("2026-12-31", "2027-01-02")).toThrow("ข้ามปี");
+  });
+});
+
+describe("countLeaveDays", () => {
+  const holidays = new Set(["2027-01-01", "2027-01-05"]);
+
+  it("skips Sundays and company holidays", () => {
+    // Fri 1 Jan (holiday), Sat 2, Sun 3, Mon 4, Tue 5 (holiday)
+    expect(countLeaveDays("2027-01-01", "2027-01-05", "full", holidays)).toBe(2);
+    expect(countLeaveDays("2027-01-03", "2027-01-03", "full", holidays)).toBe(0);
+    expect(countLeaveDays("2027-01-04", "2027-01-03", "full", holidays)).toBe(0);
+  });
+
+  it("counts a half day as 0.5, on one working date only", () => {
+    expect(countLeaveDays("2027-01-04", "2027-01-04", "am", holidays)).toBe(0.5);
+    expect(countLeaveDays("2027-01-03", "2027-01-03", "pm", holidays)).toBe(0);
+    expect(() => countLeaveDays("2027-01-04", "2027-01-06", "am", holidays)).toThrow("วันเดียว");
   });
 });

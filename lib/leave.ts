@@ -3,7 +3,8 @@ import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { uploadLeaveAttachment } from "./leave-attachments";
 import { refreshBalances } from "./leave-balances";
-import { bangkokToday, leaveYearOf } from "./leave-quota";
+import { bangkokToday, countLeaveDays, leaveYearOf, type DayPart } from "./leave-quota";
+import { holidayDates } from "./holidays";
 import { notifyPerson } from "./line";
 
 /** Signed URLs are only ever handed to the Employee who submitted the request, generated fresh per read. */
@@ -47,7 +48,7 @@ export type LeaveDecision = "approved" | "rejected";
 /** Same shape as `AttendanceError`/`EmployeeAuthError`: a typed `.code` union. */
 export class LeaveError extends Error {
   constructor(
-    public readonly code: "insufficient_balance" | "not_pending" | "cross_year",
+    public readonly code: "insufficient_balance" | "not_pending" | "cross_year" | "invalid_dates" | "no_working_days",
     message: string
   ) {
     super(message);
@@ -75,6 +76,9 @@ export interface LeaveRequest {
   leaveTypeName: string;
   startDate: string;
   endDate: string;
+  dayPart: DayPart;
+  /** Days this request costs; `null` for a pending request with no working day in it. */
+  days: number | null;
   reason: string;
   /** A signed, time-limited URL (leave-attachments is a private bucket), not a raw storage path — regenerated on every read. */
   attachmentUrl: string | null;
@@ -88,6 +92,8 @@ interface LeaveRequestRow {
   id: string;
   start_date: string;
   end_date: string;
+  day_part: DayPart;
+  days: number | string | null;
   reason: string;
   attachment_path: string | null;
   status: LeaveRequestStatus;
@@ -99,7 +105,7 @@ interface LeaveRequestRow {
 }
 
 const LEAVE_REQUEST_COLUMNS = `
-  id, start_date, end_date, reason, attachment_path, status, decision_note,
+  id, start_date, end_date, day_part, days, reason, attachment_path, status, decision_note,
   decided_at, created_at, leave_type_id, leave_types ( name )
 `;
 
@@ -111,6 +117,8 @@ async function toLeaveRequest(row: LeaveRequestRow): Promise<LeaveRequest> {
     leaveTypeName: leaveType?.name ?? "",
     startDate: row.start_date,
     endDate: row.end_date,
+    dayPart: row.day_part,
+    days: row.days === null ? null : Number(row.days),
     reason: row.reason,
     attachmentUrl: await signedAttachmentUrl(row.attachment_path),
     status: row.status,
@@ -166,14 +174,10 @@ export interface SubmitLeaveRequestInput {
   leaveTypeId: string;
   startDate: string;
   endDate: string;
+  /** Morning or afternoon only; allowed on a single date. Defaults to the full day. */
+  dayPart?: DayPart;
   reason: string;
   attachmentFile?: File | null;
-}
-
-function requestedDays(startDate: string, endDate: string): number {
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  return Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
 }
 
 /**
@@ -192,6 +196,14 @@ export async function submitRequest(
   input: SubmitLeaveRequestInput
 ): Promise<LeaveRequest> {
   const admin = createServiceRoleSupabaseClient();
+
+  for (const date of [input.startDate, input.endDate]) {
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      throw new LeaveError("invalid_dates", "วันที่ลาไม่ถูกต้อง");
+    }
+  }
+  if (input.endDate < input.startDate) throw new LeaveError("invalid_dates", "วันสิ้นสุดต้องไม่ก่อนวันเริ่มลา");
 
   let year: number;
   try {
@@ -213,7 +225,12 @@ export async function submitRequest(
     throw new Error(balanceError.message);
   }
 
-  const days = requestedDays(input.startDate, input.endDate);
+  const dayPart = input.dayPart ?? "full";
+  if (dayPart !== "full" && input.startDate !== input.endDate) {
+    throw new LeaveError("invalid_dates", "ลาครึ่งวันเลือกได้เฉพาะการลาวันเดียว");
+  }
+  const days = countLeaveDays(input.startDate, input.endDate, dayPart, await holidayDates(input.startDate, input.endDate));
+  if (days === 0) throw new LeaveError("no_working_days", "ช่วงที่เลือกเป็นวันหยุดทั้งหมด ไม่ต้องยื่นลา");
   if (!balanceRow || balanceRow.remaining_days < days) {
     throw new LeaveError("insufficient_balance", INSUFFICIENT_BALANCE_ERROR);
   }
@@ -229,6 +246,8 @@ export async function submitRequest(
       leave_type_id: input.leaveTypeId,
       start_date: input.startDate,
       end_date: input.endDate,
+      day_part: dayPart,
+      days,
       reason: input.reason,
       attachment_path: attachmentPath,
     })
@@ -369,7 +388,7 @@ export async function decide(
   if (personId) {
     void notifyPerson(
       personId,
-      `${decision === "approved" ? "คำขอลาของคุณได้รับการอนุมัติแล้ว" : "คำขอลาของคุณไม่ได้รับการอนุมัติ"}\n${request.leaveTypeName} ${request.startDate}${request.endDate !== request.startDate ? ` ถึง ${request.endDate}` : ""}${note ? `\nหมายเหตุ: ${note}` : ""}`,
+      `${decision === "approved" ? "คำขอลาของคุณได้รับการอนุมัติแล้ว" : "คำขอลาของคุณไม่ได้รับการอนุมัติ"}\n${request.leaveTypeName} ${request.startDate}${request.endDate !== request.startDate ? ` ถึง ${request.endDate}` : ""}${request.dayPart === "full" ? "" : request.dayPart === "am" ? " (ครึ่งเช้า)" : " (ครึ่งบ่าย)"}${note ? `\nหมายเหตุ: ${note}` : ""}`,
     );
   }
   return request;

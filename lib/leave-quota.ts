@@ -41,3 +41,22 @@ export function leaveYearOf(startDate: string, endDate: string): number {
   }
   return Number(startDate.slice(0, 4));
 }
+
+export type DayPart = "full" | "am" | "pm";
+
+/** Days a request costs: Sundays and company holidays are free; a half day is 0.5. */
+export function countLeaveDays(
+  startDate: string,
+  endDate: string,
+  dayPart: DayPart,
+  holidays: ReadonlySet<string>
+): number {
+  if (dayPart !== "full" && startDate !== endDate) throw new Error("ลาครึ่งวันเลือกได้เฉพาะการลาวันเดียว");
+  let days = 0;
+  const day = new Date(`${startDate}T00:00:00Z`);
+  for (let date = startDate; date <= endDate; date = day.toISOString().slice(0, 10)) {
+    if (day.getUTCDay() !== 0 && !holidays.has(date)) days += 1;
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return dayPart === "full" ? days : days * 0.5;
+}

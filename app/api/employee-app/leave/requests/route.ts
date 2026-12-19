@@ -7,6 +7,8 @@ interface SubmitBody {
   leave_type_id?: string;
   start_date?: string;
   end_date?: string;
+  /** "full" (default), "am" or "pm". */
+  day_part?: string;
   reason?: string;
 }
 
@@ -42,6 +44,7 @@ export async function POST(request: Request) {
         leave_type_id: String(form.get("leave_type_id") ?? ""),
         start_date: String(form.get("start_date") ?? ""),
         end_date: String(form.get("end_date") ?? ""),
+        day_part: String(form.get("day_part") ?? ""),
         reason: String(form.get("reason") ?? ""),
       };
     } else {
@@ -52,10 +55,16 @@ export async function POST(request: Request) {
       return errorResponse(400, "invalid_request", "กรุณากรอกข้อมูลคำขอลาให้ครบถ้วน");
     }
 
+    const dayPart = body.day_part || "full";
+    if (dayPart !== "full" && dayPart !== "am" && dayPart !== "pm") {
+      return errorResponse(400, "invalid_request", "day_part ต้องเป็น full, am หรือ pm");
+    }
+
     const data = await submitRequest(personId, {
       leaveTypeId: body.leave_type_id,
       startDate: body.start_date,
       endDate: body.end_date,
+      dayPart,
       reason: body.reason,
       attachmentFile,
     });

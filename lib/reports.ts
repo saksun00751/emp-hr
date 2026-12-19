@@ -89,10 +89,6 @@ function baht(value: number) {
   return `฿${value.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function daysInclusive(from: string, to: string) {
-  return Math.max(1, daysBetween(from, to) + 1);
-}
-
 function bangkokStart(date: string) {
   return new Date(`${date}T00:00:00+07:00`).toISOString();
 }
@@ -204,7 +200,7 @@ async function leaveReport(supabase: SupabaseClient, range: ReportRange): Promis
   await requirePermission(supabase, "leave", "read");
   const { data, error } = await supabase
     .from("leave_requests")
-    .select("id, start_date, end_date, status, people(first_name,last_name), leave_types(name)")
+    .select("id, start_date, end_date, day_part, days, status, people(first_name,last_name), leave_types(name)")
     .lte("start_date", range.to)
     .gte("end_date", range.from)
     .order("start_date", { ascending: false })
@@ -218,7 +214,7 @@ async function leaveReport(supabase: SupabaseClient, range: ReportRange): Promis
       { label: "คำขอลา", value: countMetric(all.length) },
       { label: "อนุมัติ", value: countMetric(all.filter((row) => row.status === "approved").length) },
       { label: "รออนุมัติ", value: countMetric(all.filter((row) => row.status === "pending").length) },
-      { label: "จำนวนวันรวม", value: countMetric(all.reduce((sum, row) => sum + daysInclusive(String(row.start_date), String(row.end_date)), 0)), detail: "วันตามปฏิทิน" },
+      { label: "จำนวนวันที่อนุมัติ", value: countMetric(all.reduce((sum, row) => sum + (row.status === "approved" ? Number(row.days ?? 0) : 0), 0)), detail: "วันที่หักโควตา" },
     ],
     columns: [
       { key: "from", label: "เริ่มลา" }, { key: "to", label: "สิ้นสุด" },
@@ -229,7 +225,7 @@ async function leaveReport(supabase: SupabaseClient, range: ReportRange): Promis
       from: thaiDate(String(row.start_date)), to: thaiDate(String(row.end_date)),
       name: personName(row.people as Relation<{ first_name: string; last_name: string }>),
       type: one(row.leave_types as Relation<{ name: string }>)?.name ?? "—",
-      days: countMetric(daysInclusive(String(row.start_date), String(row.end_date))),
+      days: countMetric(Number(row.days ?? 0)),
       status: statusLabel[String(row.status)] ?? String(row.status),
     })),
     truncated: all.length > MAX_REPORT_ROWS,

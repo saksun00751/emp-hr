@@ -128,7 +128,7 @@ export function loadDashboardLeave(
   return loadQueue(supabase, todayStart, {
     resource: "leave",
     table: "leave_requests",
-    columns: `id, start_date, end_date, created_at, leave_types ( name ), ${PEOPLE_COLUMNS}`,
+    columns: `id, start_date, end_date, day_part, created_at, leave_types ( name ), ${PEOPLE_COLUMNS}`,
     map: (row) => {
       const leaveType = one(row.leave_types as Relation<{ name: string }>);
       const start = String(row.start_date);
@@ -137,7 +137,8 @@ export function loadDashboardLeave(
         id: String(row.id),
         personName: personName(row.people as Relation<{ first_name: string; last_name: string }>),
         title: leaveType?.name || "คำขอลา",
-        detail: start === end ? start : `${start} ถึง ${end}`,
+        detail:
+          start !== end ? `${start} ถึง ${end}` : row.day_part === "am" ? `${start} ครึ่งเช้า` : row.day_part === "pm" ? `${start} ครึ่งบ่าย` : start,
         createdAt: String(row.created_at),
       };
     },

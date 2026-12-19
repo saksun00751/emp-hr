@@ -30,6 +30,8 @@ function leave(startDate: string, endDate: string, status = "approved"): LeaveRe
     leaveTypeName: "ลาพักร้อน",
     startDate,
     endDate,
+    dayPart: "full",
+    days: 1,
     reason: "ทดสอบ",
     attachmentUrl: null,
     status: status as LeaveRequest["status"],
@@ -43,6 +45,15 @@ describe("employee statistics", () => {
   it("validates a month and finds its inclusive range", () => {
     expect(monthRange("2026-02")).toEqual({ from: "2026-02-01", to: "2026-02-28", days: 28 });
     expect(() => monthRange("2026-13")).toThrow("YYYY-MM");
+  });
+
+  it("skips Sundays and holidays and counts a half day as 0.5", () => {
+    // 2026-09-04 Fri .. 09-07 Mon, with 09-07 a holiday; 09-09 morning only.
+    const half = { ...leave("2026-09-09", "2026-09-09"), dayPart: "am" as const };
+    const result = buildEmployeeStats("2026-09", [], [leave("2026-09-04", "2026-09-07"), half], [], 48, new Set(["2026-09-07"]));
+
+    expect(result.leaveDates).toEqual(["2026-09-04", "2026-09-05", "2026-09-09"]);
+    expect(result.leaveDays).toBe(2.5);
   });
 
   it("summarizes real attendance and approved leave for the selected month", () => {

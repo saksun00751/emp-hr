@@ -60,7 +60,9 @@ export function LeaveRequestRow({
           <p className="font-semibold text-slate-800 dark:text-slate-100">{request.personName}</p>
           <p className="text-sm text-slate-600 dark:text-slate-300">{request.leaveTypeName}</p>
           <p className="text-xs text-muted-foreground">
-            {request.startDate} ถึง {request.endDate}
+            {request.startDate === request.endDate ? request.startDate : `${request.startDate} ถึง ${request.endDate}`}
+            {request.dayPart === "am" ? " · ครึ่งเช้า" : request.dayPart === "pm" ? " · ครึ่งบ่าย" : ""}
+            {request.days === null ? "" : ` · ${request.days} วัน`}
           </p>
           <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">{request.reason}</p>
           {request.attachmentUrl && (
