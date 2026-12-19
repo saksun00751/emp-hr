@@ -50,9 +50,14 @@ export default async function LeavePage() {
             อนุมัติจะหักโควตาวันลาคงเหลือของพนักงานโดยอัตโนมัติ
           </p>
         </div>
-        <Button variant="outline" nativeButton={false} render={<Link href="/admin/leave/types" />}>
-          ประเภทการลาและโควตา
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" nativeButton={false} render={<Link href="/admin/leave/balances" />}>
+            โควตาพนักงาน
+          </Button>
+          <Button variant="outline" nativeButton={false} render={<Link href="/admin/leave/types" />}>
+            ประเภทการลา
+          </Button>
+        </div>
       </div>
 
       {requests.length === 0 ? (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { countEligibleEmployees, createLeaveType, listLeaveTypeBalances, setBalanceForAll } from "@/lib/leave-types";
+import { listYearBalances } from "@/lib/leave-balances";
+import { countEligibleEmployees, createLeaveType, saveLeaveTypeRules } from "@/lib/leave-types";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 import { ownerSession, unique } from "./fuel-helpers";
 
@@ -40,15 +41,15 @@ async function cleanup(personId: string, leaveTypeId: string) {
 }
 
 describe("a Person with two active employments", () => {
-  it("gets one leave balance from a bulk grant instead of an upsert error", async () => {
+  it("gets one row per leave type when a year is filled", async () => {
     const { supabase } = await ownerSession();
     const personId = await seedPersonWithTwoActiveEmployments();
     const type = await createLeaveType(supabase, { name: unique("ลาหลายสัญญา") });
     try {
-      await expect(setBalanceForAll(supabase, type.id, 12, true)).resolves.toBeGreaterThan(0);
-      const rows = await listLeaveTypeBalances(supabase, type.id);
-      expect(rows.filter((r) => r.personId === personId)).toHaveLength(1);
-      expect(rows.find((r) => r.personId === personId)?.remainingDays).toBe(12);
+      await saveLeaveTypeRules(supabase, type.id, { tiers: [{ minYears: 0, days: 12 }], carryOverMaxDays: 0 });
+      const rows = (await listYearBalances(supabase, 2027)).filter((r) => r.personId === personId);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].balances.filter((b) => b.leaveTypeId === type.id)).toEqual([expect.objectContaining({ remainingDays: 12 })]);
     } finally {
       await cleanup(personId, type.id);
     }

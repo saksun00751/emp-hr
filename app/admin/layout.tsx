@@ -115,7 +115,8 @@ export default async function AdminLayout({
   if (canViewLeave) {
     peopleLinks.push(
       { type: "link", href: "/admin/leave", icon: "leave", label: "การลางาน", description: "คำขอลาที่รออนุมัติ" },
-      { type: "link", href: "/admin/leave/types", icon: "categories", label: "ประเภทการลา", description: "ประเภทและโควตาวันลา" }
+      { type: "link", href: "/admin/leave/balances", icon: "leave", label: "โควตาพนักงาน", description: "วันลาคงเหลือรายปี" },
+      { type: "link", href: "/admin/leave/types", icon: "categories", label: "ประเภทการลา", description: "สิทธิ์ตามอายุงาน" }
     );
   }
   if (canViewRepairs) {
@@ -225,7 +226,7 @@ export default async function AdminLayout({
   addLink("/admin/attendance", "attendance");
   addLink("/admin/payslips", "payslips");
   addGroup("requests", "คำขอ", "requests", ["/admin/password-resets", "/admin/attendance-corrections"]);
-  addGroup("leave", "การลา", "leave", ["/admin/leave", "/admin/leave/types"]);
+  addGroup("leave", "การลา", "leave", ["/admin/leave", "/admin/leave/balances", "/admin/leave/types"]);
   addGroup("assets", "ทรัพย์สินบริษัท", "assets", ["/admin/vehicles"]);
   addGroup("fuel", "คลังน้ำมัน", "fuel", ["/admin/fuel", "/admin/fuel/vehicles", "/admin/fuel/reports", "/admin/fuel/keepers", "/admin/fuel/settings"]);
   addGroup("repairs", "การซ่อม", "operations", ["/admin/repairs", "/admin/repairs/types"]);

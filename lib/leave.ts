@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { uploadLeaveAttachment } from "./leave-attachments";
+import { refreshBalances } from "./leave-balances";
+import { bangkokToday, leaveYearOf } from "./leave-quota";
 import { notifyPerson } from "./line";
 
 /** Signed URLs are only ever handed to the Employee who submitted the request, generated fresh per read. */
@@ -45,7 +47,7 @@ export type LeaveDecision = "approved" | "rejected";
 /** Same shape as `AttendanceError`/`EmployeeAuthError`: a typed `.code` union. */
 export class LeaveError extends Error {
   constructor(
-    public readonly code: "insufficient_balance" | "not_pending",
+    public readonly code: "insufficient_balance" | "not_pending" | "cross_year",
     message: string
   ) {
     super(message);
@@ -135,13 +137,16 @@ export async function listLeaveTypes(): Promise<LeaveType[]> {
   return data ?? [];
 }
 
-/** An Employee's remaining days per Leave Type they have a balance row for. */
+/** An Employee's remaining days this year per Leave Type they have a balance row for. */
 export async function getBalance(personId: string): Promise<LeaveBalance[]> {
+  const year = Number(bangkokToday().slice(0, 4));
+  await refreshBalances(year, [personId]);
   const admin = createServiceRoleSupabaseClient();
   const { data, error } = await admin
     .from("leave_balances")
     .select("remaining_days, leave_type_id, leave_types ( name )")
-    .eq("person_id", personId);
+    .eq("person_id", personId)
+    .eq("year", year);
 
   if (error) {
     throw new Error(error.message);
@@ -188,11 +193,20 @@ export async function submitRequest(
 ): Promise<LeaveRequest> {
   const admin = createServiceRoleSupabaseClient();
 
+  let year: number;
+  try {
+    year = leaveYearOf(input.startDate, input.endDate);
+  } catch (err) {
+    throw new LeaveError("cross_year", (err as Error).message);
+  }
+  await refreshBalances(year, [personId]);
+
   const { data: balanceRow, error: balanceError } = await admin
     .from("leave_balances")
     .select("remaining_days")
     .eq("person_id", personId)
     .eq("leave_type_id", input.leaveTypeId)
+    .eq("year", year)
     .maybeSingle();
 
   if (balanceError) {
@@ -321,6 +335,16 @@ export async function decide(
   }
 
   const serviceRole = createServiceRoleSupabaseClient();
+
+  // The year's row must exist and be up to date before the function deducts from it.
+  if (decision === "approved") {
+    const pending = await serviceRole.from("leave_requests").select("person_id, start_date").eq("id", requestId).maybeSingle();
+    if (pending.error) throw new Error(pending.error.message);
+    if (pending.data) {
+      await refreshBalances(Number(pending.data.start_date.slice(0, 4)), [pending.data.person_id]);
+    }
+  }
+
   const { data, error } = await serviceRole.rpc("decide_leave_request", {
     p_request_id: requestId,
     p_decision: decision,

@@ -1,12 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import type { AdminLeaveType, LeaveTypeBalanceRow } from "@/lib/leave-types";
-import { MAX_BALANCE_DAYS } from "@/lib/leave-types";
+import type { AdminLeaveType } from "@/lib/leave-types";
+import { RULES_FROM_YEAR } from "@/lib/leave-quota";
+import { LeaveRulesDialog } from "./leave-rules-dialog";
 import {
   renameLeaveTypeAction,
-  saveBalancesAction,
-  setBalanceForAllAction,
   setLeaveTypeActiveAction,
   type LeaveTypesActionState,
 } from "./actions";
@@ -25,8 +24,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 
 const initialState: LeaveTypesActionState = {};
@@ -43,35 +40,21 @@ function useToast(state: LeaveTypesActionState, onSuccess?: () => void) {
   }, [state.notice, state.error]);
 }
 
-function formatDays(days: number) {
-  return Number.isInteger(days) ? String(days) : days.toFixed(1);
-}
-
 export function LeaveTypeRow({
   leaveType,
-  balances,
   canUpdate,
   canDelete,
 }: {
   leaveType: AdminLeaveType;
-  balances: LeaveTypeBalanceRow[];
   canUpdate: boolean;
   canDelete: boolean;
 }) {
   const [renaming, setRenaming] = useState(false);
-  const [quotaOpen, setQuotaOpen] = useState(false);
   const [renameState, renameAction, renamePending] = useActionState(renameLeaveTypeAction, initialState);
   const [activeState, activeAction, activePending] = useActionState(setLeaveTypeActiveAction, initialState);
-  const [saveState, saveAction, savePending] = useActionState(saveBalancesAction, initialState);
-  const [allState, allAction, allPending] = useActionState(setBalanceForAllAction, initialState);
 
   useToast(renameState, () => setRenaming(false));
   useToast(activeState);
-  useToast(saveState);
-  useToast(allState);
-
-  const withQuota = balances.filter((b) => b.remainingDays !== null).length;
-  const missing = balances.length - withQuota;
 
   return (
     <li className="admin-panel flex flex-col gap-3 p-4">
@@ -86,115 +69,24 @@ export function LeaveTypeRow({
             )}
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            มีโควตา {withQuota} จาก {balances.length} คน
+            {leaveType.tiers.length === 0
+              ? "ยังไม่มีขั้นสิทธิ์"
+              : leaveType.tiers
+                  .map((t) => `${t.minYears === 0 ? "เริ่มงาน" : `ครบ ${t.minYears} ปี`} ${t.days} วัน`)
+                  .join(" · ")}
           </p>
-          {leaveType.isActive && missing > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {leaveType.carryOverMaxDays > 0 ? `ยกยอดได้ไม่เกิน ${leaveType.carryOverMaxDays} วัน` : "ไม่ยกยอดข้ามปี"}
+          </p>
+          {leaveType.isActive && leaveType.tiers.length === 0 && (
             <p className="text-xs text-amber-700 dark:text-amber-400">
-              พนักงาน {missing} คนยังไม่มีโควตา จึงยื่นลาประเภทนี้ไม่ได้
+              ยังไม่ได้ตั้งสิทธิ์ ตั้งแต่ปี {RULES_FROM_YEAR} พนักงานจะได้ 0 วัน
             </p>
           )}
         </div>
 
         <div className="flex flex-wrap justify-end gap-2">
-          <Dialog open={quotaOpen} onOpenChange={setQuotaOpen}>
-            <DialogTrigger render={<Button type="button" variant="outline" size="sm" />}>
-              {canUpdate ? "จัดการโควตา" : "ดูโควตา"}
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>โควตา {leaveType.name}</DialogTitle>
-              </DialogHeader>
-
-              {canUpdate && (
-                <form action={allAction} className="flex flex-wrap items-end gap-2 rounded-lg border p-3">
-                  <input type="hidden" name="leaveTypeId" value={leaveType.id} />
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor={`all-days-${leaveType.id}`}>ตั้งให้ทุกคน (วัน)</Label>
-                    <Input
-                      id={`all-days-${leaveType.id}`}
-                      name="days"
-                      type="number"
-                      min={0}
-                      max={MAX_BALANCE_DAYS}
-                      step={0.5}
-                      className="w-28"
-                      required
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor={`all-mode-${leaveType.id}`}>ใช้กับ</Label>
-                    <NativeSelect id={`all-mode-${leaveType.id}`} name="overwrite" defaultValue="no">
-                      <NativeSelectOption value="no">เฉพาะคนที่ยังไม่มีโควตา</NativeSelectOption>
-                      <NativeSelectOption value="yes">ทุกคน (เขียนทับค่าเดิม)</NativeSelectOption>
-                    </NativeSelect>
-                  </div>
-                  <Button type="submit" size="sm" disabled={allPending}>
-                    {allPending ? "กำลังตั้ง..." : "ตั้งโควตา"}
-                  </Button>
-                </form>
-              )}
-
-              {balances.length === 0 ? (
-                <p className="text-sm text-muted-foreground">ยังไม่มีพนักงานที่สถานะทดลองงาน/ทำงานอยู่</p>
-              ) : (
-                <form action={saveAction} className="flex flex-col gap-3">
-                  <input type="hidden" name="leaveTypeId" value={leaveType.id} />
-                  <div className="max-h-[50vh] overflow-y-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>พนักงาน</TableHead>
-                          <TableHead>ตำแหน่ง</TableHead>
-                          <TableHead className="w-32 text-right">คงเหลือ (วัน)</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {balances.map((b) => {
-                          const original = b.remainingDays === null ? "" : formatDays(b.remainingDays);
-                          return (
-                            <TableRow key={b.personId}>
-                              <TableCell className="font-medium">{b.personName}</TableCell>
-                              <TableCell className="text-muted-foreground">{b.position ?? "—"}</TableCell>
-                              <TableCell className="text-right">
-                                {canUpdate ? (
-                                  <>
-                                    <input type="hidden" name={`orig:${b.personId}`} value={original} />
-                                    <Input
-                                      name={`days:${b.personId}`}
-                                      type="number"
-                                      min={0}
-                                      max={MAX_BALANCE_DAYS}
-                                      step={0.5}
-                                      defaultValue={original}
-                                      placeholder="ไม่มี"
-                                      aria-label={`โควตาของ ${b.personName}`}
-                                      className="ml-auto w-24 text-right"
-                                    />
-                                  </>
-                                ) : (
-                                  original || "—"
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  {canUpdate && (
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        ช่องว่าง = ยังไม่มีโควตา · การอนุมัติคำขอลาจะหักจากยอดนี้อัตโนมัติ
-                      </p>
-                      <Button type="submit" disabled={savePending}>
-                        {savePending ? "กำลังบันทึก..." : "บันทึกโควตา"}
-                      </Button>
-                    </div>
-                  )}
-                </form>
-              )}
-            </DialogContent>
-          </Dialog>
+          {canUpdate && <LeaveRulesDialog leaveType={leaveType} />}
 
           {canUpdate && (
             <Dialog open={renaming} onOpenChange={setRenaming}>
@@ -207,7 +99,7 @@ export function LeaveTypeRow({
                   <input type="hidden" name="leaveTypeId" value={leaveType.id} />
                   <div className="flex flex-col gap-1">
                     <Label htmlFor={`rename-${leaveType.id}`}>ชื่อประเภทการลา</Label>
-                    <Input id={`rename-${leaveType.id}`} name="name" defaultValue={leaveType.name} maxLength={100} required />
+                    <Input key={leaveType.name} id={`rename-${leaveType.id}`} name="name" defaultValue={leaveType.name} maxLength={100} required />
                   </div>
                   {renameState.error && (
                     <p role="alert" className="text-sm text-red-600 dark:text-red-400">

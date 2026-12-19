@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth";
-import { countEligibleEmployees, listAllLeaveTypes, listLeaveTypeBalances, PermissionDeniedError } from "@/lib/leave-types";
+import { listAllLeaveTypes, PermissionDeniedError } from "@/lib/leave-types";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CreateLeaveTypeForm } from "./create-leave-type-form";
@@ -25,14 +25,8 @@ export default async function LeaveTypesPage() {
   const canDelete = canPerform(profile, "leave", "delete", grants);
 
   let types;
-  let balances;
-  let employeeCount;
   try {
     types = await listAllLeaveTypes(supabase);
-    [balances, employeeCount] = await Promise.all([
-      Promise.all(types.map((t) => listLeaveTypeBalances(supabase, t.id))),
-      countEligibleEmployees(supabase),
-    ]);
   } catch (err) {
     if (err instanceof PermissionDeniedError) {
       return (
@@ -55,12 +49,12 @@ export default async function LeaveTypesPage() {
           <p className="admin-eyebrow">
             <Link href="/admin/leave" className="hover:underline">การลางาน</Link> / ประเภทการลา
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight">ประเภทการลาและโควตา</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">ประเภทการลา</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            ประเภทที่เปิดใช้งานจะแสดงในแอปพนักงาน พนักงานยื่นลาได้เฉพาะประเภทที่มีโควตาเท่านั้น
+            ประเภทที่เปิดใช้งานจะแสดงในแอปพนักงาน สิทธิ์ต่อปีคิดตามอายุงาน พนักงานยื่นลาได้เมื่อมีวันคงเหลือ
           </p>
         </div>
-        {canCreate && <CreateLeaveTypeForm employeeCount={employeeCount} canGrant={canUpdate} />}
+        {canCreate && <CreateLeaveTypeForm />}
       </div>
 
       {types.length === 0 ? (
@@ -69,11 +63,10 @@ export default async function LeaveTypesPage() {
         </p>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
-          {types.map((type, i) => (
+          {types.map((type) => (
             <LeaveTypeRow
               key={type.id}
               leaveType={type}
-              balances={balances[i]}
               canUpdate={canUpdate}
               canDelete={canDelete}
             />

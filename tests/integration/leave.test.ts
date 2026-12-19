@@ -13,6 +13,9 @@ import { signInWithUsername, usernameToSyntheticEmail } from "@/lib/auth";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+// Requests and seeded balances must fall in the same year, and getBalance reads the current one.
+const YEAR = new Date().getFullYear();
+
 /**
  * Integration tests: Leave service layer. Real local Supabase, no mocking,
  * same convention as tests/integration/employees.test.ts.
@@ -70,7 +73,7 @@ async function seedBalance(personId: string, leaveTypeId: string, remainingDays:
   const admin = createServiceRoleSupabaseClient();
   const { error } = await admin
     .from("leave_balances")
-    .insert({ person_id: personId, leave_type_id: leaveTypeId, remaining_days: remainingDays });
+    .insert({ person_id: personId, leave_type_id: leaveTypeId, year: YEAR, adjusted_days: remainingDays, is_manual: true });
   if (error) throw error;
 }
 
@@ -114,8 +117,8 @@ describe("submitRequest with an attachment", () => {
 
     const request = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-01",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-01`,
       reason: "ลาป่วย",
       attachmentFile: makeFile(),
     });
@@ -132,8 +135,8 @@ describe("submitRequest with an attachment", () => {
     await expect(
       submitRequest(personId, {
         leaveTypeId,
-        startDate: "2026-10-01",
-        endDate: "2026-10-05",
+        startDate: `${YEAR}-10-01`,
+        endDate: `${YEAR}-10-05`,
         reason: "ลาป่วย",
         attachmentFile: makeFile(),
       })
@@ -151,8 +154,8 @@ describe("submitRequest with an attachment", () => {
 
     const request = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-01",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-01`,
       reason: "ลากิจ",
     });
 
@@ -168,8 +171,8 @@ describe("submitRequest", () => {
 
     const request = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-03",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-03`,
       reason: "ลาพักผ่อน",
     });
 
@@ -185,8 +188,8 @@ describe("submitRequest", () => {
     await expect(
       submitRequest(personId, {
         leaveTypeId,
-        startDate: "2026-10-01",
-        endDate: "2026-10-03",
+        startDate: `${YEAR}-10-01`,
+        endDate: `${YEAR}-10-03`,
         reason: "ลาพักผ่อน",
       })
     ).rejects.toMatchObject({ code: "insufficient_balance" });
@@ -199,8 +202,8 @@ describe("submitRequest", () => {
     await expect(
       submitRequest(personId, {
         leaveTypeId,
-        startDate: "2026-10-01",
-        endDate: "2026-10-01",
+        startDate: `${YEAR}-10-01`,
+        endDate: `${YEAR}-10-01`,
         reason: "ลากิจ",
       })
     ).rejects.toBeInstanceOf(LeaveError);
@@ -214,8 +217,8 @@ describe("cancelRequest", () => {
     await seedBalance(personId, leaveTypeId, 5);
     const request = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-01",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-01`,
       reason: "ลากิจ",
     });
 
@@ -235,8 +238,8 @@ describe("cancelRequest", () => {
     await seedBalance(personId, leaveTypeId, 5);
     const request = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-01",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-01`,
       reason: "ลากิจ",
     });
     await decide(ownerClient, request.id, "approved", null);
@@ -254,14 +257,14 @@ describe("listRequests", () => {
     await seedBalance(personId, leaveTypeId, 10);
     await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-01",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-01`,
       reason: "ครั้งที่ 1",
     });
     await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-05",
-      endDate: "2026-10-05",
+      startDate: `${YEAR}-10-05`,
+      endDate: `${YEAR}-10-05`,
       reason: "ครั้งที่ 2",
     });
 
@@ -287,8 +290,8 @@ describe("decide (admin approve/reject)", () => {
     await seedBalance(personId, leaveTypeId, 5);
     const request = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-03",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-03`,
       reason: "ลาพักผ่อน",
     });
 
@@ -306,8 +309,8 @@ describe("decide (admin approve/reject)", () => {
     await seedBalance(personId, leaveTypeId, 5);
     const request = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-02",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-02`,
       reason: "ลาพักผ่อน",
     });
 
@@ -324,8 +327,8 @@ describe("decide (admin approve/reject)", () => {
     await seedBalance(personId, leaveTypeId, 5);
     const request = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-01",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-01`,
       reason: "ลากิจ",
     });
     await decide(ownerClient, request.id, "approved", null);
@@ -342,8 +345,8 @@ describe("decide (admin approve/reject)", () => {
     await seedBalance(personId, leaveTypeId, 3);
     const request = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-03",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-03`,
       reason: "ลาพักผ่อน",
     });
 
@@ -351,7 +354,7 @@ describe("decide (admin approve/reject)", () => {
     const admin = createServiceRoleSupabaseClient();
     await admin
       .from("leave_balances")
-      .update({ remaining_days: 1 })
+      .update({ adjusted_days: 1 })
       .eq("person_id", personId)
       .eq("leave_type_id", leaveTypeId);
 
@@ -367,14 +370,14 @@ describe("decide (admin approve/reject)", () => {
     await seedBalance(personId, leaveTypeId, 5);
     const pending = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-01",
-      endDate: "2026-10-01",
+      startDate: `${YEAR}-10-01`,
+      endDate: `${YEAR}-10-01`,
       reason: "รออนุมัติ",
     });
     const toDecide = await submitRequest(personId, {
       leaveTypeId,
-      startDate: "2026-10-05",
-      endDate: "2026-10-05",
+      startDate: `${YEAR}-10-05`,
+      endDate: `${YEAR}-10-05`,
       reason: "จะอนุมัติ",
     });
     await decide(ownerClient, toDecide.id, "approved", null);
