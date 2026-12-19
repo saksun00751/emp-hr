@@ -156,7 +156,8 @@ export default async function AdminLayout({
   if (profile.role === "owner") {
     settingsLinks.push(
       { type: "link", href: "/admin/admins", icon: "administration", label: "ผู้ดูแลระบบ", description: "บัญชีผู้ดูแล" },
-      { type: "link", href: "/admin/permissions", icon: "administration", label: "สิทธิ์การเข้าถึง", description: "สิทธิ์ตามบทบาท" }
+      { type: "link", href: "/admin/permissions", icon: "administration", label: "สิทธิ์การเข้าถึง", description: "สิทธิ์ตามบทบาท" },
+      { type: "link", href: "/admin/reset", icon: "administration", label: "ล้างข้อมูล", description: "คืนค่าแบบระบบใหม่" }
     );
   }
 
@@ -237,7 +238,7 @@ export default async function AdminLayout({
     navItems.push({ type: "group", id: "reports", label: "รายงาน", icon: "reports", children: reportLinks });
   }
   addGroup("logs", "Log", "history", ["/admin/logs/fuel"]);
-  addGroup("administration", "ผู้ดูแลระบบและสิทธิ์", "administration", ["/admin/admins", "/admin/permissions"]);
+  addGroup("administration", "ผู้ดูแลระบบและสิทธิ์", "administration", ["/admin/admins", "/admin/permissions", "/admin/reset"]);
   addLink("/admin/settings", "settings");
 
   const roleLabel = profile.role === "owner" ? "เจ้าของระบบ" : "ผู้ดูแลระบบ";

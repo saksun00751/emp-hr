@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 const LABELS: Record<string, string> = {
-  admin: "แดชบอร์ด", employees: "พนักงาน", departments: "แผนก", admins: "ผู้ดูแลระบบ",
+  admin: "แดชบอร์ด", reset: "ล้างข้อมูล", employees: "พนักงาน", departments: "แผนก", admins: "ผู้ดูแลระบบ",
   permissions: "สิทธิ์การเข้าถึง", presets: "ชุดสิทธิ์", settings: "ตั้งค่าเว็บไซต์", profile: "โปรไฟล์", "website-content": "เนื้อหาเว็บไซต์",
   reports: "รายงาน", attendance: "เวลาเข้า-ออกงาน", leave: "การลางาน", vehicles: "รถบริษัท", worksites: "ไซต์งาน", repairs: "แจ้งซ่อม", expenses: "เบิกค่าใช้จ่าย", fuel: "คลังน้ำมัน", logs: "Log", balances: "โควตาพนักงาน", types: "ประเภท", holidays: "วันหยุด",
 };
