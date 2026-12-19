@@ -109,6 +109,14 @@ export function WorksiteForm({
             ใช้
           </Button>
         </div>
+        <div className="text-xs text-muted-foreground">
+          <p>ตัวอย่างที่วางได้</p>
+          <ul className="list-disc pl-4 break-all">
+            <li>https://www.google.com/maps/@13.7563,100.5018,17z</li>
+            <li>https://maps.app.goo.gl/AbCdEf123 (ลิงก์แชร์จากมือถือ)</li>
+            <li>13.7563, 100.5018</li>
+          </ul>
+        </div>
         <Button type="button" variant="outline" size="sm" className="self-start" onClick={locateMe} disabled={busy}>
           <LocateFixed /> ตำแหน่งของฉัน
         </Button>
