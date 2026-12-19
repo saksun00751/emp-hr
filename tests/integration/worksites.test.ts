@@ -124,13 +124,6 @@ describe("createWorksite", () => {
     expect(data ?? []).toHaveLength(0);
   });
 
-  it("rejects a Google Maps URL that isn't the @lat,lng,zoom format", async () => {
-    const owner = await ownerClient();
-    await expect(
-      createWorksite(owner, minimalInput({ googleMapsUrl: "https://www.google.com/maps?q=13.7563,100.5018" }))
-    ).rejects.toThrow("กรุณาวาง URL");
-  });
-
   it("rejects a radius below 10 meters", async () => {
     const owner = await ownerClient();
     await expect(createWorksite(owner, minimalInput({ radiusMeters: 5 }))).rejects.toThrow(

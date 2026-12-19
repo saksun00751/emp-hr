@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
-import { parseGoogleMapsUrl } from "./google-maps-url";
+import { parseLocationText } from "./google-maps-url";
 
 export { PermissionDeniedError } from "./permissions";
 
@@ -74,7 +74,7 @@ function requireWorksiteFields(input: CreateWorksiteInput) {
   const name = input.name.trim();
   if (!name) throw new Error("กรุณากรอกชื่อไซต์งาน");
 
-  const coordinates = parseGoogleMapsUrl(input.googleMapsUrl);
+  const coordinates = parseLocationText(input.googleMapsUrl);
   if (!coordinates) {
     throw new Error(
       "กรุณาวาง URL แผนที่ Google Maps ที่มีพิกัดในรูปแบบ @ละติจูด,ลองจิจูด (เช่น .../maps/@13.7563,100.5018,15z)"

@@ -1,53 +1,56 @@
 import { describe, expect, it } from "vitest";
-import { parseGoogleMapsUrl } from "@/lib/google-maps-url";
+import { isShortMapsLink, parseLocationText } from "@/lib/google-maps-url";
 
-/**
- * Worksite spec (grill, 2026-09-17; CONTEXT.md: Worksite): fast, pure unit
- * tests for the Google Maps URL parser — no database, no I/O. Only the
- * `@lat,lng,zoom` link format is supported; every other shape is rejected.
- */
+const BANGKOK = { latitude: 13.7563, longitude: 100.5018 };
 
-describe("parseGoogleMapsUrl", () => {
-  it("parses a bare @lat,lng,zoom URL", () => {
-    const result = parseGoogleMapsUrl("https://www.google.com/maps/@13.7563,100.5018,15z");
-    expect(result).toEqual({ latitude: 13.7563, longitude: 100.5018 });
+describe("parseLocationText", () => {
+  it.each([
+    ["@lat,lng", "https://www.google.com/maps/@13.7563,100.5018,15z"],
+    ["?q=", "https://www.google.com/maps?q=13.7563,100.5018"],
+    ["query= แบบ encode", "https://www.google.com/maps/search/?api=1&query=13.7563%2C100.5018"],
+    ["ll=", "https://maps.google.com/?ll=13.7563,100.5018&z=15"],
+    ["search path", "https://www.google.com/maps/search/13.7563,+100.5018?entry=tts"],
+    ["พิกัดล้วน", " 13.7563, 100.5018 "],
+    ["พิกัดในวงเล็บ", "(13.7563,100.5018)"],
+  ])("อ่าน %s", (_label, text) => {
+    expect(parseLocationText(text)).toEqual(BANGKOK);
   });
 
-  it("parses an @lat,lng,zoom URL preceded by a place path segment", () => {
-    const result = parseGoogleMapsUrl(
-      "https://www.google.com/maps/place/Bangkok/@13.7563,100.5018,17z/data=!3m1!4b1"
-    );
-    expect(result).toEqual({ latitude: 13.7563, longitude: 100.5018 });
+  it("ใช้พิกัดหมุด !3d!4d ก่อนพิกัดกลางจอ", () => {
+    const url = "https://www.google.com/maps/place/X/@13.7000,100.4000,17z/data=!3m1!4b1!3d13.7563!4d100.5018";
+    expect(parseLocationText(url)).toEqual(BANGKOK);
   });
 
-  it("parses negative latitude/longitude", () => {
-    const result = parseGoogleMapsUrl("https://www.google.com/maps/@-33.8688,151.2093,12z");
-    expect(result).toEqual({ latitude: -33.8688, longitude: 151.2093 });
+  it("อ่านพิกัดติดลบ", () => {
+    expect(parseLocationText("-33.8688,151.2093")).toEqual({ latitude: -33.8688, longitude: 151.2093 });
   });
 
-  it("rejects a ?q=lat,lng URL (unsupported format)", () => {
-    expect(parseGoogleMapsUrl("https://www.google.com/maps?q=13.7563,100.5018")).toBeNull();
+  it.each([
+    "https://www.google.com/maps/place/Some+Place/data=!3m1!4b1",
+    "https://www.google.com/maps?q=Central+World",
+    "https://www.google.com/maps/@95,100,15z",
+    "13.7563,200",
+    "not a url",
+    "",
+  ])("คืน null สำหรับ %j", (text) => {
+    expect(parseLocationText(text)).toBeNull();
+  });
+});
+
+describe("isShortMapsLink", () => {
+  it.each(["https://maps.app.goo.gl/AbC123", " https://goo.gl/maps/AbC123 "])("รับ %j", (link) => {
+    expect(isShortMapsLink(link)).toBe(true);
   });
 
-  it("rejects a place-ID URL with no @lat,lng segment", () => {
-    expect(
-      parseGoogleMapsUrl("https://www.google.com/maps/place/Some+Place/data=!3m1!4b1")
-    ).toBeNull();
-  });
-
-  it("rejects a latitude out of range", () => {
-    expect(parseGoogleMapsUrl("https://www.google.com/maps/@95.0000,100.0000,15z")).toBeNull();
-  });
-
-  it("rejects a longitude out of range", () => {
-    expect(parseGoogleMapsUrl("https://www.google.com/maps/@13.7563,200.0000,15z")).toBeNull();
-  });
-
-  it("rejects a non-URL string", () => {
-    expect(parseGoogleMapsUrl("not a url")).toBeNull();
-  });
-
-  it("rejects an empty string", () => {
-    expect(parseGoogleMapsUrl("")).toBeNull();
+  it.each([
+    "http://maps.app.goo.gl/AbC123",
+    "https://goo.gl/AbC123",
+    "https://maps.app.goo.gl/",
+    "https://maps.app.goo.gl.evil.com/AbC123",
+    "https://user@maps.app.goo.gl/AbC123",
+    "https://maps.app.goo.gl:8443/AbC123",
+    "13.7563,100.5018",
+  ])("ไม่รับ %j", (link) => {
+    expect(isShortMapsLink(link)).toBe(false);
   });
 });
