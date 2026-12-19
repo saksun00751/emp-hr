@@ -54,7 +54,7 @@ export function PayslipManager({ month, rows, canEdit }: { month: string; rows: 
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, RowResult>>({});
   const [running, setRunning] = useState(false);
-  const [confirm, setConfirm] = useState<"all" | "failed" | null>(null);
+  const [confirm, setConfirm] = useState<"all" | "failed" | PeriodRow | null>(null);
   const [filter, setFilter] = useState<PayslipBucket | "all">("all");
   const [query, setQuery] = useState("");
   const [department, setDepartment] = useState("");
@@ -139,10 +139,13 @@ export function PayslipManager({ month, rows, canEdit }: { month: string; rows: 
     else toast.warning(`ส่งสำเร็จ ${sent} คน, ไม่สำเร็จ/ข้าม ${problems} คน — ดูเหตุผลในตาราง`);
   }
 
-  const confirmTargets = confirm === "failed" ? failed : sendable;
+  const single = typeof confirm === "object" ? confirm : null;
+  const confirmTargets = single ? [single] : confirm === "failed" ? failed : sendable;
 
   function rowActions(row: PeriodRow) {
     const busy = running || busyId === row.personId;
+    const reachable = row.lineLinked && row.lineNotifyEnabled;
+    const sent = Boolean(row.payslip?.sentAt);
     return (
       <div className="flex items-center justify-end gap-2">
         {row.payslip ? (
@@ -154,12 +157,20 @@ export function PayslipManager({ month, rows, canEdit }: { month: string; rows: 
             </Button>
           )
         )}
+        {canEdit && row.payslip && !sent && (
+          <Button size="sm" disabled={busy || !reachable} title={reachable ? undefined : lineLabel(row)} onClick={() => setConfirm(row)}>
+            ส่ง
+          </Button>
+        )}
         {canEdit && row.payslip && (
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" disabled={busy} aria-label={`จัดการสลิปของ ${row.name}`} />}>
               <MoreHorizontalIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto">
+              {sent && (
+                <DropdownMenuItem disabled={!reachable} onClick={() => setConfirm(row)}>ส่งอีกครั้ง</DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => chooseFile(row.personId)}>แทนที่ไฟล์</DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onClick={() => setRemoving(row)}>ลบสลิป</DropdownMenuItem>
             </DropdownMenuContent>
@@ -322,9 +333,11 @@ export function PayslipManager({ month, rows, canEdit }: { month: string; rows: 
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>ส่งสลิปเงินเดือนงวด {label}</AlertDialogTitle>
+            <AlertDialogTitle>{single?.payslip?.sentAt ? "ส่งสลิปอีกครั้ง" : "ส่งสลิปเงินเดือน"}งวด {label}</AlertDialogTitle>
             <AlertDialogDescription>
-              จะส่งสลิปให้พนักงาน {confirmTargets.length} คนทาง LINE ทีละคน พนักงานที่ยังไม่เชื่อม LINE จะถูกข้ามและแสดงเหตุผลในตาราง
+              {single
+                ? `จะส่งสลิปให้ ${single.name} (${single.employeeCode}) ทาง LINE${single.payslip?.sentAt ? " ซ้ำอีกครั้ง" : ""}`
+                : `จะส่งสลิปให้พนักงาน ${confirmTargets.length} คนทาง LINE ทีละคน พนักงานที่ยังไม่เชื่อม LINE จะถูกข้ามและแสดงเหตุผลในตาราง`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

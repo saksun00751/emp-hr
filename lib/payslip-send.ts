@@ -28,9 +28,10 @@ export function payPeriodLabel(value: string): string {
 
 export type LineMessage =
   | { type: "text"; text: string }
-  | { type: "image"; originalContentUrl: string; previewImageUrl: string };
+  | { type: "image"; originalContentUrl: string; previewImageUrl: string }
+  | { type: "flex"; altText: string; contents: object };
 
-/** LINE cannot push PDF files, so a PDF goes as a download link; an image goes as a real image message. */
+/** LINE cannot push PDF files, so a PDF goes as a card with a button to the link; an image goes as a real image message. */
 export function buildPayslipMessages(fileType: PayslipFileType, label: string, url: string): LineMessage[] {
   const title = `สลิปเงินเดือนงวด ${label}`;
   if (fileType === "image") {
@@ -40,7 +41,30 @@ export function buildPayslipMessages(fileType: PayslipFileType, label: string, u
     ];
   }
   const days = PAYSLIP_LINK_TTL_SECONDS / 86400;
-  return [{ type: "text", text: `${title}\nดาวน์โหลดสลิป (ลิงก์ใช้ได้ ${days} วัน):\n${url}` }];
+  return [
+    {
+      type: "flex",
+      altText: title,
+      contents: {
+        type: "bubble",
+        body: {
+          type: "box",
+          layout: "vertical",
+          spacing: "sm",
+          contents: [
+            { type: "text", text: "สลิปเงินเดือน", weight: "bold", size: "xl" },
+            { type: "text", text: `งวด ${label}`, size: "md", wrap: true },
+            { type: "text", text: `ลิงก์ใช้ได้ ${days} วัน`, size: "sm", color: "#888888" },
+          ],
+        },
+        footer: {
+          type: "box",
+          layout: "vertical",
+          contents: [{ type: "button", style: "primary", color: "#E0520F", action: { type: "uri", label: "เปิดดูสลิป", uri: url } }],
+        },
+      },
+    },
+  ];
 }
 
 export interface PayslipStatus {

@@ -41,12 +41,19 @@ describe("buildPayslipMessages", () => {
       { type: "image", originalContentUrl: "https://x.test/a.png", previewImageUrl: "https://x.test/a.png" },
     ]);
   });
-  it("sends a PDF payslip as one text message containing the link", () => {
+  it("sends a PDF payslip as a card whose button opens the link, without showing the URL", () => {
     const messages = buildPayslipMessages("pdf", "กันยายน 2569", "https://x.test/a.pdf");
     expect(messages).toHaveLength(1);
-    expect(messages[0].type).toBe("text");
-    expect((messages[0] as { text: string }).text).toContain("https://x.test/a.pdf");
-    expect((messages[0] as { text: string }).text).toContain("กันยายน 2569");
+    expect(messages[0]).toMatchObject({
+      type: "flex",
+      altText: "สลิปเงินเดือนงวด กันยายน 2569",
+      contents: {
+        type: "bubble",
+        body: { contents: [{ text: "สลิปเงินเดือน" }, { text: "งวด กันยายน 2569" }, { text: "ลิงก์ใช้ได้ 7 วัน" }] },
+        footer: { contents: [{ type: "button", action: { type: "uri", label: "เปิดดูสลิป", uri: "https://x.test/a.pdf" } }] },
+      },
+    });
+    expect(JSON.stringify(messages).split("https://").length - 1).toBe(1);
   });
 });
 

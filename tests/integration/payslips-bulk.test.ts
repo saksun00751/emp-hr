@@ -170,7 +170,7 @@ describe("listForPeriod", () => {
 });
 
 describe("sendOne", () => {
-  it("sends a PDF as a link message and records sent_at", async () => {
+  it("sends a PDF as a card with a link button and records sent_at", async () => {
     const ownerClient = await seedOwnerClient();
     const personId = await seedEmployee("active", "S1");
     await linkLine(personId);
@@ -181,8 +181,8 @@ describe("sendOne", () => {
     expect(result).toEqual({ status: "sent" });
     const body = JSON.parse((fetchMock.mock.calls.at(-1)![1] as RequestInit).body as string);
     expect(body.messages).toHaveLength(1);
-    expect(body.messages[0].text).toContain("กันยายน 2569");
-    expect(body.messages[0].text).toMatch(/https?:\/\//);
+    expect(body.messages[0].altText).toContain("กันยายน 2569");
+    expect(body.messages[0].contents.footer.contents[0].action.uri).toMatch(/https?:\/\//);
     const { data } = await createServiceRoleSupabaseClient().from("payslips").select("sent_at, send_error").eq("person_id", personId).single();
     expect(data?.sent_at).not.toBeNull();
     expect(data?.send_error).toBeNull();
