@@ -250,13 +250,13 @@ export default async function AdminLayout({
           <SiteLogo logoUrl={siteSettings.logo_url} name={siteSettings.company_name} />
           <span>
             <span className="block text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">{siteSettings.company_name}</span>
-            <span className="block text-[11px] uppercase tracking-[0.18em] text-primary">ระบบหลังบ้าน</span>
+            <span className="block text-xs uppercase tracking-[0.18em] text-primary">ระบบหลังบ้าน</span>
           </span>
         </Link>
         <div className="flex flex-1 flex-col overflow-y-auto px-3 py-5">
           <AdminSidebarNav items={navItems} />
         </div>
-        <p className="border-t border-primary/10 px-6 py-4 text-[11px] text-muted-foreground">HR workspace · {roleLabel}</p>
+        <p className="border-t border-primary/10 px-6 py-4 text-xs text-muted-foreground">HR workspace · {roleLabel}</p>
       </aside>
       <main data-theme-content className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-primary/15 bg-background/85 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
@@ -272,7 +272,7 @@ export default async function AdminLayout({
             />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">พื้นที่ทำงานฝ่ายบุคคล</p>
-              <p className="truncate text-[11px] text-muted-foreground">{siteSettings.company_name}</p>
+              <p className="truncate text-xs text-muted-foreground">{siteSettings.company_name}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

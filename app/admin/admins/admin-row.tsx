@@ -50,7 +50,7 @@ export function AdminRow({ admin }: { admin: AdminAccount }) {
         <Badge className={admin.is_active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"}>{admin.is_active ? "ใช้งานอยู่" : "ปิดใช้งาน"}</Badge>
         {admin.must_change_password && <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">รอเปลี่ยนรหัสผ่าน</Badge>}
       </div>
-      <div className="text-sm text-muted-foreground"><span className="mr-2 text-[10px] font-semibold uppercase md:hidden">สร้างเมื่อ</span>{createdDate}</div>
+      <div className="text-sm text-muted-foreground"><span className="mr-2 text-xs font-semibold uppercase md:hidden">สร้างเมื่อ</span>{createdDate}</div>
       <div className="flex justify-end">
         <DropdownMenu>
           <DropdownMenuTrigger aria-label={`จัดการบัญชี ${admin.username}`} className="inline-flex size-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:size-8"><MoreHorizontal aria-hidden="true" /></DropdownMenuTrigger>

@@ -42,7 +42,7 @@ export default async function VehicleHistoryPage({
         </div>
       </div>
 
-      <form className="flex flex-wrap items-end gap-3">
+      <form className="admin-panel flex flex-wrap items-end gap-3 p-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor="vehicle">รถ</Label>
           <NativeSelect id="vehicle" name="vehicle" defaultValue={vehicleId}>
@@ -70,37 +70,39 @@ export default async function VehicleHistoryPage({
             {totalDistance > 0 && totalLitres > 0 && <> · เฉลี่ย {fmtLitres(totalDistance / totalLitres)} ต่อลิตร</>}
           </p>
           {rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">ไม่มีรายการในช่วงนี้</p>
+            <p className="admin-empty">ไม่มีรายการในช่วงนี้</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>วันเวลา</TableHead>
-                  <TableHead>คลัง</TableHead>
-                  <TableHead>ผู้รับ</TableHead>
-                  <TableHead className="text-right">ลิตร</TableHead>
-                  <TableHead className="text-right">เลขไมล์</TableHead>
-                  <TableHead className="text-right">ระยะ</TableHead>
-                  <TableHead className="text-right">ต่อลิตร</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="whitespace-nowrap">{fmtDateTime(r.issuedAt)}</TableCell>
-                    <TableCell>{r.depotName}</TableCell>
-                    <TableCell>{r.employeeName}</TableCell>
-                    <TableCell className="text-right tabular-nums">{fmtLitres(r.litres)}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {r.odometer?.toLocaleString("en-US") ?? "-"}
-                      {r.odometerWentBackwards && <Badge variant="destructive" className="ml-2">เลขไมล์ถอยหลัง</Badge>}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{r.distance?.toLocaleString("en-US") ?? "-"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.perLitre === null ? "-" : fmtLitres(r.perLitre)}</TableCell>
+            <div className="admin-panel overflow-x-auto p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>วันเวลา</TableHead>
+                    <TableHead>คลัง</TableHead>
+                    <TableHead>ผู้รับ</TableHead>
+                    <TableHead className="text-right">ลิตร</TableHead>
+                    <TableHead className="text-right">เลขไมล์</TableHead>
+                    <TableHead className="text-right">ระยะ</TableHead>
+                    <TableHead className="text-right">ต่อลิตร</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell className="whitespace-nowrap">{fmtDateTime(r.issuedAt)}</TableCell>
+                      <TableCell>{r.depotName}</TableCell>
+                      <TableCell>{r.employeeName}</TableCell>
+                      <TableCell className="text-right tabular-nums">{fmtLitres(r.litres)}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {r.odometer?.toLocaleString("en-US") ?? "-"}
+                        {r.odometerWentBackwards && <Badge variant="destructive" className="ml-2">เลขไมล์ถอยหลัง</Badge>}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{r.distance?.toLocaleString("en-US") ?? "-"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{r.perLitre === null ? "-" : fmtLitres(r.perLitre)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </>
       )}

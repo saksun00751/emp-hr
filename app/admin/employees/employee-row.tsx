@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +23,7 @@ import {
   type EmployeesActionState,
 } from "./actions";
 import { EditEmployeeDialog } from "./edit-employee-dialog";
+import { ViewEmployeeDialog } from "./view-employee-dialog";
 
 const initialState: EmployeesActionState = {};
 
@@ -52,9 +54,9 @@ export function EmployeeRow({
   }, [deleteState.notice, deleteState.error]);
 
   return (
-    <li className="group grid gap-3 px-4 py-4 transition hover:bg-secondary/35 sm:px-5 md:grid-cols-[0.75fr_1.35fr_1fr_1fr_0.8fr_1.2fr_auto] md:items-center">
+    <li className="group grid gap-3 px-4 py-4 transition hover:bg-secondary/35 sm:px-5 md:grid-cols-[0.75fr_1.35fr_1fr_1fr_0.8fr_1.2fr_7rem] md:items-center">
       <div className="text-xs font-medium text-muted-foreground">
-        <span className="mr-2 text-[10px] font-semibold uppercase md:hidden">ID</span>
+        <span className="mr-2 text-xs font-semibold uppercase md:hidden">ID</span>
         {employee.employeeCode}
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2 md:block">
@@ -63,67 +65,67 @@ export function EmployeeRow({
         </span>
       </div>
       <div className="text-sm text-slate-600 dark:text-slate-300">
-        <span className="mr-2 text-[10px] font-semibold uppercase text-muted-foreground md:hidden">แผนก</span>
+        <span className="mr-2 text-xs font-semibold uppercase text-muted-foreground md:hidden">แผนก</span>
         {employee.departmentName ?? "ไม่มีแผนก"}
       </div>
       <div className="text-sm text-slate-600 dark:text-slate-300">
-        <span className="mr-2 text-[10px] font-semibold uppercase text-muted-foreground md:hidden">ตำแหน่ง</span>
+        <span className="mr-2 text-xs font-semibold uppercase text-muted-foreground md:hidden">ตำแหน่ง</span>
         {employee.position}
       </div>
       <div className="text-xs text-slate-500">
-        <span className="mr-2 text-[10px] font-semibold uppercase text-muted-foreground md:hidden">สถานะ</span>
+        <span className="mr-2 text-xs font-semibold uppercase text-muted-foreground md:hidden">สถานะ</span>
         {statusLabels[employee.status]}
       </div>
       <div className="text-xs text-slate-500">
-        <span className="mr-2 text-[10px] font-semibold uppercase text-muted-foreground md:hidden">เบอร์โทรศัพท์</span>
+        <span className="mr-2 text-xs font-semibold uppercase text-muted-foreground md:hidden">เบอร์โทรศัพท์</span>
         {employee.phone ?? "ไม่มีเบอร์โทรศัพท์"}
       </div>
 
-      {(canUpdate || canDelete) && (
-        <div className="flex gap-2 md:justify-end">
-          {canUpdate && (
-            <EditEmployeeDialog
-              employee={employee}
-              departments={departments}
-              statusLabels={statusLabels}
-              thaiAddresses={thaiAddresses}
-            />
-          )}
+      <div className="flex gap-2 md:justify-end">
+        <ViewEmployeeDialog employee={employee} statusLabels={statusLabels} />
 
-          {canDelete && (
-            <AlertDialog>
-              <AlertDialogTrigger
-                render={<Button type="button" variant="destructive" size="sm" />}
-              >
-                ลบ
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>ลบข้อมูล {employee.name}?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    ข้อมูลพนักงานและข้อมูลการจ้างงานที่เกี่ยวข้องจะถูกลบ การดำเนินการนี้ไม่สามารถย้อนกลับได้
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
-                  <form action={deleteAction}>
-                    <Input type="hidden" name="personId" value={employee.id} />
-                    <Input type="hidden" name="employmentId" value={employee.employmentId} />
-                    <Button
-                      type="submit"
-                      disabled={deletePending}
-                      variant="destructive"
-                      className="w-full"
-                    >
-                      {deletePending ? "กำลังลบ..." : "ยืนยันการลบ"}
-                    </Button>
-                  </form>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          )}
-        </div>
-      )}
+        {canUpdate && (
+          <EditEmployeeDialog
+            employee={employee}
+            departments={departments}
+            statusLabels={statusLabels}
+            thaiAddresses={thaiAddresses}
+          />
+        )}
+
+        {canDelete && (
+          <AlertDialog>
+            <AlertDialogTrigger
+              render={<Button type="button" variant="destructive" size="icon" aria-label={`ลบ ${employee.name}`} title="ลบ" />}
+            >
+              <Trash2 />
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>ลบข้อมูล {employee.name}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  ข้อมูลพนักงานและข้อมูลการจ้างงานที่เกี่ยวข้องจะถูกลบ การดำเนินการนี้ไม่สามารถย้อนกลับได้
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+                <form action={deleteAction}>
+                  <Input type="hidden" name="personId" value={employee.id} />
+                  <Input type="hidden" name="employmentId" value={employee.employmentId} />
+                  <Button
+                    type="submit"
+                    disabled={deletePending}
+                    variant="destructive"
+                    className="w-full"
+                  >
+                    {deletePending ? "กำลังลบ..." : "ยืนยันการลบ"}
+                  </Button>
+                </form>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+      </div>
     </li>
   );
 }

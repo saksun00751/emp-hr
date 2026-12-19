@@ -65,7 +65,7 @@ html[data-site-theme] {
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --secondary-foreground: oklch(0.22 0.055 var(--theme-hue));
-  --muted-foreground: oklch(0.4 0.035 var(--theme-hue));
+  --muted-foreground: oklch(0.34 0.025 var(--theme-hue));
   --accent: var(--secondary);
   --accent-foreground: var(--secondary-foreground);
   --border: oklch(0.89 0.035 var(--theme-hue));
@@ -78,12 +78,27 @@ html[data-site-theme] {
   --sidebar-ring: var(--ring);
 }
 
+/*
+ * Light mode only: a tinted off-white canvas so white cards, sidebar and
+ * popovers stand out. `:not(.dark)` matters -- this selector would otherwise
+ * beat `.dark`'s own --background.
+ */
+html[data-site-theme]:not(.dark) {
+  --background: oklch(0.965 0.003 var(--theme-hue));
+  --muted: oklch(0.955 0.004 var(--theme-hue));
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-prompt);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  /* Larger than Tailwind's defaults: Thai in Prompt is hard to read at 12px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -177,7 +192,7 @@ html[data-site-theme] {
 }
 
 body {
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-prompt), Arial, Helvetica, sans-serif;
 }
 
 button,
@@ -230,7 +245,11 @@ a {
   }
 
   .admin-panel {
-    @apply overflow-hidden rounded-2xl border border-primary/15 bg-card shadow-[0_1px_2px_color-mix(in_oklch,var(--primary)_6%,transparent)];
+    @apply overflow-hidden rounded-2xl border border-primary/15 bg-card shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_rgb(0_0_0/0.04)];
+  }
+
+  .admin-empty {
+    @apply rounded-2xl border border-dashed border-primary/25 bg-card px-6 py-12 text-center text-sm text-muted-foreground;
   }
 
   [data-theme-content] {
@@ -279,16 +298,6 @@ a {
     color: var(--foreground);
   }
 
-  [data-theme-content] [class*="text-slate-600"],
-  [data-theme-content] [class*="text-slate-500"],
-  [data-theme-content] [class*="text-slate-400"],
-  [data-theme-content] [class*="text-slate-300"],
-  [data-theme-content] [class*="text-zinc-600"],
-  [data-theme-content] [class*="text-zinc-500"],
-  [data-theme-content] [class*="text-zinc-400"] {
-    color: var(--muted-foreground);
-  }
-
   [data-theme-content] [class*="border-blue-"],
   [data-theme-content] [class*="border-violet-"] {
     border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
@@ -312,4 +321,24 @@ a {
   [data-theme-content] [class*="bg-zinc-50"] {
     background-color: var(--muted);
   }
+}
+
+/* Unlayered on purpose: inside @layer components the text-* utilities win and the grays stay faint. */
+[data-theme-content] [class*="text-slate-600"],
+[data-theme-content] [class*="text-slate-500"],
+[data-theme-content] [class*="text-slate-400"],
+[data-theme-content] [class*="text-slate-300"],
+[data-theme-content] [class*="text-zinc-600"],
+[data-theme-content] [class*="text-zinc-500"],
+[data-theme-content] [class*="text-zinc-400"] {
+  color: var(--muted-foreground);
+}
+
+/* Unlayered so it beats the p-2 utility on table cells: keeps text off card edges. */
+.admin-panel :is(th, td):first-child {
+  padding-left: 1.25rem;
+}
+
+.admin-panel :is(th, td):last-child {
+  padding-right: 1.25rem;
 }

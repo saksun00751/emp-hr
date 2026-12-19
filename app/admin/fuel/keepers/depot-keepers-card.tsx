@@ -52,7 +52,7 @@ export function DepotKeepersCard({
   const addable = candidates.filter((c) => !keeperIds.has(c.id));
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border p-4">
+    <li className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-medium">{depot.name}</p>

@@ -80,7 +80,7 @@ export function ThemeToggle({
       {state.error && (
         <p
           role="alert"
-          className="mt-1 text-right text-[10px] text-red-600 dark:text-red-400"
+          className="mt-1 text-right text-xs text-red-600 dark:text-red-400"
         >
           {state.error}
         </p>

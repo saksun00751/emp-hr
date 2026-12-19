@@ -45,7 +45,7 @@ export function PermissionCell({
         onCheckedChange={() => formRef.current?.requestSubmit()}
       />
       {state.error && (
-        <p role="alert" className="max-w-[6rem] text-center text-[10px] text-red-600 dark:text-red-400">
+        <p role="alert" className="max-w-[6rem] text-center text-xs text-red-600 dark:text-red-400">
           {state.error}
         </p>
       )}

@@ -86,7 +86,7 @@ export default async function VehiclesPage() {
       </div>
 
       {vehicles.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">ยังไม่มีรถ</p>
+        <p className="admin-empty">ยังไม่มีรถ</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {vehicles.map((vehicle) => (

@@ -121,7 +121,7 @@ export default async function FuelReportsPage({
             </Table>
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-primary/25 px-6 py-12 text-center text-sm text-muted-foreground">ไม่มีรายการน้ำมันในช่วงวันที่เลือก</div>
+          <div className="rounded-2xl border border-dashed border-primary/25 bg-card px-6 py-12 text-center text-sm text-muted-foreground">ไม่มีรายการน้ำมันในช่วงวันที่เลือก</div>
         )}
       </section>
     </div>

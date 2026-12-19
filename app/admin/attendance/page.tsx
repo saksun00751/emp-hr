@@ -184,7 +184,7 @@ export default async function AttendancePage({
       )}
 
       {rows.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">ไม่มีบันทึกเข้า-ออกงานในช่วงที่เลือก</p>
+        <p className="admin-empty">ไม่มีบันทึกเข้า-ออกงานในช่วงที่เลือก</p>
       ) : (
         <div className="admin-panel overflow-x-auto p-0">
           <Table>
@@ -264,7 +264,7 @@ function TimeCell({
       {photoUrl ? (
         <AttendancePhoto url={photoUrl} title={photoTitle} subtitle={`เวลา ${time} น. · ${lat.toFixed(5)}, ${lng.toFixed(5)}`} mapUrl={mapUrl(lat, lng)} />
       ) : (
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-dashed text-[10px] text-muted-foreground">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">
           ไม่มีรูป
         </span>
       )}

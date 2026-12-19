@@ -53,7 +53,7 @@ export function AdminDirectory({ admins }: { admins: AdminAccount[] }) {
 
       {filtered.length ? (
         <div className="admin-panel">
-          <div className="hidden grid-cols-[minmax(220px,1.5fr)_minmax(160px,1fr)_110px_40px] items-center gap-4 border-b border-border bg-muted/50 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:grid">
+          <div className="hidden grid-cols-[minmax(220px,1.5fr)_minmax(160px,1fr)_110px_40px] items-center gap-4 border-b border-border bg-muted/50 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:grid">
             <span>ผู้ดูแลระบบ</span><span>สถานะ</span><span>สร้างเมื่อ</span><span className="sr-only">การจัดการ</span>
           </div>
           <ul className="divide-y divide-border">
@@ -61,7 +61,7 @@ export function AdminDirectory({ admins }: { admins: AdminAccount[] }) {
           </ul>
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-primary/25 px-5 py-14 text-center">
+        <div className="rounded-2xl border border-dashed border-primary/25 bg-card px-5 py-14 text-center">
           <p className="font-medium">ไม่พบบัญชีที่ตรงกับตัวกรอง</p>
           <p className="mt-1 text-sm text-muted-foreground">ลองเปลี่ยนคำค้นหาหรือสถานะบัญชี</p>
         </div>

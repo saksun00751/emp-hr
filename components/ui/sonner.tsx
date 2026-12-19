@@ -30,6 +30,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
+          // Sonner's stylesheet sets its own font stack on the toaster.
+          fontFamily: "var(--font-prompt)",
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",

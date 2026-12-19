@@ -71,39 +71,41 @@ export default async function CompanySettingsPage() {
         {canUpdate && <CompanySettingsForm settings={settings} />}
       </div>
 
-      <div className="flex items-center gap-4 rounded-2xl border bg-card p-5 shadow-sm">
-        <SiteLogo logoUrl={settings.logo_url} name={settings.company_name} size={64} />
-        <div><p className="font-semibold">{settings.company_name}</p><p className="text-sm text-muted-foreground">ตัวอย่างโลโก้ที่แสดงในระบบ</p></div>
+      <div className="admin-panel">
+        <div className="flex items-center gap-4 border-b border-border p-5">
+          <SiteLogo logoUrl={settings.logo_url} name={settings.company_name} size={64} />
+          <div><p className="font-semibold">{settings.company_name}</p><p className="text-sm text-muted-foreground">ตัวอย่างโลโก้ที่แสดงในระบบ</p></div>
+        </div>
+        <dl className="grid gap-4 p-5 sm:grid-cols-2">
+          <div>
+            <dt className="font-medium">ชื่อเว็บไซต์</dt>
+            <dd className="text-zinc-600 dark:text-zinc-400">
+              {settings.company_name}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium">Title เว็บไซต์</dt>
+            <dd className="text-zinc-600 dark:text-zinc-400">{settings.site_title}</dd>
+          </div>
+          <div>
+            <dt className="font-medium">โลโก้</dt>
+            <dd className="text-zinc-600 dark:text-zinc-400">
+              {settings.logo_url ? "อัปโหลดแล้ว" : "ยังไม่ได้อัปโหลด"}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium">ธีมสี</dt>
+            <dd className="text-zinc-600 dark:text-zinc-400">
+              {getSiteThemePreset(settings.theme_preset).name}
+            </dd>
+          </div>
+          {!canUpdate && (
+            <p className="text-zinc-500 dark:text-zinc-500">
+              ดูได้อย่างเดียว — คุณไม่มีสิทธิ์แก้ไขตั้งค่าเว็บไซต์
+            </p>
+          )}
+        </dl>
       </div>
-      <dl className="grid w-full max-w-2xl gap-3 sm:grid-cols-2">
-        <div>
-          <dt className="font-medium">ชื่อเว็บไซต์</dt>
-          <dd className="text-zinc-600 dark:text-zinc-400">
-            {settings.company_name}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-medium">Title เว็บไซต์</dt>
-          <dd className="text-zinc-600 dark:text-zinc-400">{settings.site_title}</dd>
-        </div>
-        <div>
-          <dt className="font-medium">โลโก้</dt>
-          <dd className="text-zinc-600 dark:text-zinc-400">
-            {settings.logo_url ? "อัปโหลดแล้ว" : "ยังไม่ได้อัปโหลด"}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-medium">ธีมสี</dt>
-          <dd className="text-zinc-600 dark:text-zinc-400">
-            {getSiteThemePreset(settings.theme_preset).name}
-          </dd>
-        </div>
-        {!canUpdate && (
-          <p className="text-zinc-500 dark:text-zinc-500">
-            ดูได้อย่างเดียว — คุณไม่มีสิทธิ์แก้ไขตั้งค่าเว็บไซต์
-          </p>
-        )}
-      </dl>
     </div>
   );
 }

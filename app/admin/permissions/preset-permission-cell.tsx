@@ -18,7 +18,7 @@ export function PresetPermissionCell({ presetId, resource, action, granted }: { 
       <Input type="hidden" name="action" value={action} />
       <Input type="hidden" name="nextGranted" value={(!granted).toString()} />
       <Switch checked={granted} disabled={pending} aria-label={`${action} ${resource}: ${granted ? "อนุญาต" : "ไม่อนุญาต"}`} onCheckedChange={() => formRef.current?.requestSubmit()} />
-      {state.error && <p role="alert" className="max-w-28 text-right text-[10px] text-destructive">{state.error}</p>}
+      {state.error && <p role="alert" className="max-w-28 text-right text-xs text-destructive">{state.error}</p>}
     </form>
   );
 }

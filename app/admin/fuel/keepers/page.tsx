@@ -25,7 +25,7 @@ export default async function FuelKeepersPage() {
       </div>
 
       {depots.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">ยังไม่มีคลัง สร้างคลังได้ที่หน้าตั้งค่า</p>
+        <p className="rounded-lg border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">ยังไม่มีคลัง สร้างคลังได้ที่หน้าตั้งค่า</p>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {depots.map((d) => (

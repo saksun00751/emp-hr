@@ -42,7 +42,7 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
       <Link href="/admin/supplies?status=all" className={chip(!status)}>ทั้งหมด ({total})</Link>
       {SUPPLY_STATUSES.map((key) => <Link key={key} href={`/admin/supplies?status=${key}`} className={chip(status === key)}>{SUPPLY_STATUS_LABELS[key]} ({counts[key]})</Link>)}
     </div>
-    {requests.length === 0 ? <p className="text-sm text-muted-foreground">ไม่มีคำขอตามสถานะที่เลือก</p> :
+    {requests.length === 0 ? <p className="admin-empty">ไม่มีคำขอตามสถานะที่เลือก</p> :
       <div className="space-y-3">{requests.map((request) => <SupplyRow key={request.id} request={request} canDecide={canDecide} />)}</div>}
   </div>;
 }

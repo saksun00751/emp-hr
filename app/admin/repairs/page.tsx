@@ -107,7 +107,7 @@ export default async function RepairsPage({ searchParams }: { searchParams: Prom
       </div>
 
       {requests.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">ไม่มีคำขอตามเงื่อนไขที่เลือก</p>
+        <p className="admin-empty">ไม่มีคำขอตามเงื่อนไขที่เลือก</p>
       ) : (
         <div className="admin-panel overflow-x-auto p-0">
           <Table>

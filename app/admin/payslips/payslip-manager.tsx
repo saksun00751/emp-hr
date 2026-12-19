@@ -98,7 +98,7 @@ export function PayslipManager({ month, rows, canEdit }: { month: string; rows: 
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="admin-panel flex flex-wrap items-end justify-between gap-3 p-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="payslip-month" className="text-sm font-medium">เดือน</label>
           <Input
@@ -125,61 +125,63 @@ export function PayslipManager({ month, rows, canEdit }: { month: string; rows: 
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">ไม่มีพนักงานที่ทำงานอยู่</p>
+        <p className="admin-empty">ไม่มีพนักงานที่ทำงานอยู่</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>รหัส</TableHead>
-              <TableHead>ชื่อ</TableHead>
-              <TableHead>แผนก</TableHead>
-              <TableHead>LINE</TableHead>
-              <TableHead>สถานะสลิป</TableHead>
-              <TableHead className="text-right">ไฟล์</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.personId}>
-                <TableCell>{row.employeeCode}</TableCell>
-                <TableCell>{row.name}</TableCell>
-                <TableCell>{row.departmentName ?? "-"}</TableCell>
-                <TableCell>{row.lineLinked ? (row.lineNotifyEnabled ? "เชื่อมแล้ว" : "ปิดแจ้งเตือน") : <span className="text-muted-foreground">ยังไม่เชื่อม</span>}</TableCell>
-                <TableCell>
-                  <StatusCell row={row} sending={sendingId === row.personId} result={results[row.personId]} />
-                  {row.payslip?.fileName && <div className="mt-1 text-xs text-muted-foreground">{row.payslip.fileName}</div>}
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
-                    {row.payslip && (
-                      <Button size="sm" variant="ghost" onClick={() => preview(row.personId)}>ดู</Button>
-                    )}
-                    {canEdit && (
-                      <>
-                        <input
-                          ref={(element) => { fileInputs.current[row.personId] = element; }}
-                          type="file"
-                          accept="application/pdf,image/jpeg,image/png"
-                          className="hidden"
-                          onChange={(event) => {
-                            void attach(row.personId, event.target.files?.[0]);
-                            event.target.value = "";
-                          }}
-                        />
-                        <Button size="sm" variant="outline" disabled={running || busyId === row.personId} onClick={() => fileInputs.current[row.personId]?.click()}>
-                          {busyId === row.personId ? "กำลังอัปโหลด..." : row.payslip ? "แทนที่ไฟล์" : "เพิ่มไฟล์"}
-                        </Button>
-                        {row.payslip && (
-                          <Button size="sm" variant="ghost" disabled={running || busyId === row.personId} onClick={() => remove(row.personId)}>ลบ</Button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </TableCell>
+        <div className="admin-panel overflow-x-auto p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>รหัส</TableHead>
+                <TableHead>ชื่อ</TableHead>
+                <TableHead>แผนก</TableHead>
+                <TableHead>LINE</TableHead>
+                <TableHead>สถานะสลิป</TableHead>
+                <TableHead className="text-right">ไฟล์</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.personId}>
+                  <TableCell>{row.employeeCode}</TableCell>
+                  <TableCell>{row.name}</TableCell>
+                  <TableCell>{row.departmentName ?? "-"}</TableCell>
+                  <TableCell>{row.lineLinked ? (row.lineNotifyEnabled ? "เชื่อมแล้ว" : "ปิดแจ้งเตือน") : <span className="text-muted-foreground">ยังไม่เชื่อม</span>}</TableCell>
+                  <TableCell>
+                    <StatusCell row={row} sending={sendingId === row.personId} result={results[row.personId]} />
+                    {row.payslip?.fileName && <div className="mt-1 text-xs text-muted-foreground">{row.payslip.fileName}</div>}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
+                      {row.payslip && (
+                        <Button size="sm" variant="ghost" onClick={() => preview(row.personId)}>ดู</Button>
+                      )}
+                      {canEdit && (
+                        <>
+                          <input
+                            ref={(element) => { fileInputs.current[row.personId] = element; }}
+                            type="file"
+                            accept="application/pdf,image/jpeg,image/png"
+                            className="hidden"
+                            onChange={(event) => {
+                              void attach(row.personId, event.target.files?.[0]);
+                              event.target.value = "";
+                            }}
+                          />
+                          <Button size="sm" variant="outline" disabled={running || busyId === row.personId} onClick={() => fileInputs.current[row.personId]?.click()}>
+                            {busyId === row.personId ? "กำลังอัปโหลด..." : row.payslip ? "แทนที่ไฟล์" : "เพิ่มไฟล์"}
+                          </Button>
+                          {row.payslip && (
+                            <Button size="sm" variant="ghost" disabled={running || busyId === row.personId} onClick={() => remove(row.personId)}>ลบ</Button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
 
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>

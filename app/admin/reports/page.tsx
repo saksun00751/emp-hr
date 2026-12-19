@@ -53,7 +53,7 @@ export default async function ReportsPage() {
           )}
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-primary/25 px-6 py-12 text-center text-sm text-muted-foreground">
+        <div className="rounded-2xl border border-dashed border-primary/25 bg-card px-6 py-12 text-center text-sm text-muted-foreground">
           บัญชีนี้ยังไม่มีสิทธิ์เข้าถึงรายงาน
         </div>
       )}

@@ -36,42 +36,44 @@ export default async function FuelSettingsPage() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">คลัง</h2>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>ชื่อ</TableHead>
-              <TableHead>ชนิด</TableHead>
-              <TableHead>ผู้ดูแล</TableHead>
-              <TableHead className="text-right">ความจุ</TableHead>
-              <TableHead className="text-right">จุดเตือน</TableHead>
-              <TableHead className="text-right">น้ำมันคงเหลือ</TableHead>
-              <TableHead className="text-right">คงเหลือ</TableHead>
-              <TableHead>สถานะ</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {depots.map((d) => (
-              <TableRow key={d.id}>
-                <TableCell>{d.name}</TableCell>
-                <TableCell>{d.fuelTypeName}</TableCell>
-                <TableCell>{d.keeperNames.filter(Boolean).join(", ") || "-"}</TableCell>
-                <TableCell className="text-right tabular-nums">{fmtLitres(d.capacityLitres)}</TableCell>
-                <TableCell className="text-right tabular-nums">{fmtLitres(d.lowStockLitres)}</TableCell>
-                <TableCell className="text-right tabular-nums">{fmtLitres(d.openingBalanceLitres)}</TableCell>
-                <TableCell className="text-right tabular-nums">{fmtLitres(d.balanceLitres)}</TableCell>
-                <TableCell>{d.isActive ? <Badge variant="secondary">ใช้งาน</Badge> : <Badge variant="outline">ปิดใช้งาน</Badge>}</TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-1">
-                    {canUpdate && <DepotDialog depot={d} fuelTypes={activeTypes} />}
-                    {canUpdate && <DepotActiveToggle id={d.id} isActive={d.isActive} />}
-                    {canDelete && d.receivedLitres + d.issuedLitres + d.transferredInLitres + d.transferredOutLitres === 0 && <DepotDeleteButton id={d.id} />}
-                  </div>
-                </TableCell>
+        <div className="admin-panel overflow-x-auto p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>ชื่อ</TableHead>
+                <TableHead>ชนิด</TableHead>
+                <TableHead>ผู้ดูแล</TableHead>
+                <TableHead className="text-right">ความจุ</TableHead>
+                <TableHead className="text-right">จุดเตือน</TableHead>
+                <TableHead className="text-right">น้ำมันคงเหลือ</TableHead>
+                <TableHead className="text-right">คงเหลือ</TableHead>
+                <TableHead>สถานะ</TableHead>
+                <TableHead />
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {depots.map((d) => (
+                <TableRow key={d.id}>
+                  <TableCell>{d.name}</TableCell>
+                  <TableCell>{d.fuelTypeName}</TableCell>
+                  <TableCell>{d.keeperNames.filter(Boolean).join(", ") || "-"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtLitres(d.capacityLitres)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtLitres(d.lowStockLitres)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtLitres(d.openingBalanceLitres)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtLitres(d.balanceLitres)}</TableCell>
+                  <TableCell>{d.isActive ? <Badge variant="secondary">ใช้งาน</Badge> : <Badge variant="outline">ปิดใช้งาน</Badge>}</TableCell>
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      {canUpdate && <DepotDialog depot={d} fuelTypes={activeTypes} />}
+                      {canUpdate && <DepotActiveToggle id={d.id} isActive={d.isActive} />}
+                      {canDelete && d.receivedLitres + d.issuedLitres + d.transferredInLitres + d.transferredOutLitres === 0 && <DepotDeleteButton id={d.id} />}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </section>
 
       <section className="flex flex-col gap-2">

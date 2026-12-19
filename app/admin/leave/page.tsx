@@ -56,7 +56,7 @@ export default async function LeavePage() {
       </div>
 
       {requests.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">ไม่มีคำขอลาที่รออนุมัติ</p>
+        <p className="admin-empty">ไม่มีคำขอลาที่รออนุมัติ</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {requests.map((request) => (

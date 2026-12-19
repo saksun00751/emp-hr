@@ -91,7 +91,7 @@ export default async function ReportPage({
             <p className="text-xs text-muted-foreground">{metric.label}</p>
             <div className="mt-4">
               <p className="text-2xl font-semibold tracking-tight tabular-nums">{metric.value}</p>
-              {metric.detail && <p className="mt-1 text-[11px] text-muted-foreground">{metric.detail}</p>}
+              {metric.detail && <p className="mt-1 text-xs text-muted-foreground">{metric.detail}</p>}
             </div>
           </div>
         ))}
@@ -138,7 +138,7 @@ export default async function ReportPage({
             </Table>
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-primary/25 px-6 py-12 text-center text-sm text-muted-foreground">
+          <div className="rounded-2xl border border-dashed border-primary/25 bg-card px-6 py-12 text-center text-sm text-muted-foreground">
             {report.emptyText}
           </div>
         )}

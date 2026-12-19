@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Prompt } from "next/font/google";
 import Script from "next/script";
 import { headers } from "next/headers";
 import "./globals.css";
@@ -8,9 +8,11 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { getPublicSiteSettings } from "@/lib/company-settings";
 import { Toaster } from "@/components/ui/sonner";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// Prompt is not a variable font, so every weight the UI uses is listed.
+const prompt = Prompt({
+  variable: "--font-prompt",
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const geistMono = Geist_Mono({
@@ -93,7 +95,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="th"
       data-theme-source={themeSource}
       data-site-theme={siteSettings.theme_preset}
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased ${themeClass}`}
+      className={`${prompt.variable} ${geistMono.variable} h-full ${themeClass}`}
       // The beforeInteractive OS-fallback script below intentionally
       // mutates this element's class (adds "dark") *before* React
       // hydrates, whenever `data-theme-source` is "system" and the

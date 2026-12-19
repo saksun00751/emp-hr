@@ -62,7 +62,7 @@ export function FuelTypeCard({
   const [editing, setEditing] = useState(false);
 
   return (
-    <li className={cn("flex flex-col gap-3 rounded-lg border p-4", !fuelType.isActive && "bg-muted/40")}>
+    <li className={cn("flex flex-col gap-3 rounded-lg border bg-card p-4", !fuelType.isActive && "bg-muted/40")}>
       {editing ? (
         <form
           action={(formData) => {
@@ -111,7 +111,7 @@ export function NewFuelTypeCard() {
   const [save, saving] = useToastState(saveFuelTypeAction);
   const formRef = useRef<HTMLFormElement>(null);
   return (
-    <li className="flex flex-col justify-center gap-2 rounded-lg border border-dashed p-4">
+    <li className="flex flex-col justify-center gap-2 rounded-lg border border-dashed bg-card p-4">
       <p className="text-sm font-medium">เพิ่มชนิดน้ำมัน</p>
       <form
         ref={formRef}

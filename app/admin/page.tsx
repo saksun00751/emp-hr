@@ -317,7 +317,7 @@ export default async function AdminPage() {
           ))}
         </section>
       ) : (
-        <div className="rounded-2xl border border-dashed border-primary/25 px-6 py-10 text-center text-sm text-muted-foreground">
+        <div className="rounded-2xl border border-dashed border-primary/25 bg-card px-6 py-10 text-center text-sm text-muted-foreground">
           ยังไม่มีข้อมูลภาพรวมที่บัญชีนี้มีสิทธิ์เข้าถึง
         </div>
       )}
@@ -337,7 +337,7 @@ export default async function AdminPage() {
         <section>
           <SectionHeading title="ความเคลื่อนไหววันนี้" description="รายการล่าสุดจากพนักงานและงานปฏิบัติการ" />
           {activities.length ? (
-            <ol className="border-y border-border">
+            <ol className="admin-panel">
               {activities.map((activity) => <ActivityRow key={activity.id} activity={activity} />)}
             </ol>
           ) : (
@@ -417,7 +417,7 @@ function QueueRow({ label, href, icon: Icon, data }: { label: string; href: stri
         </div>
       </div>
       <div className="flex items-center justify-between gap-5 pl-14 sm:justify-end sm:pl-0">
-        <div className="text-right"><p className="text-2xl font-semibold tabular-nums">{metricValue(data.pendingCount)}</p><p className="text-[11px] text-muted-foreground">{waitLabel(data.pending[0]?.createdAt)}</p></div>
+        <div className="text-right"><p className="text-2xl font-semibold tabular-nums">{metricValue(data.pendingCount)}</p><p className="text-xs text-muted-foreground">{waitLabel(data.pending[0]?.createdAt)}</p></div>
         <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-primary" />
       </div>
     </Link>
@@ -428,10 +428,10 @@ function ActivityRow({ activity }: { activity: DailyActivity }) {
   const Icon = activity.icon;
   return (
     <li>
-      <Link href={activity.href} className="group flex gap-3 border-b border-border py-3.5 last:border-b-0">
+      <Link href={activity.href} className="group flex gap-3 border-b border-border px-4 py-3.5 transition last:border-b-0 hover:bg-secondary/35">
         <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg ${activity.alert ? "bg-amber-500/12 text-amber-600 dark:text-amber-400" : "bg-secondary text-primary"}`}><Icon className="size-4" /></span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3"><p className="truncate text-sm font-medium group-hover:text-primary">{activity.title}</p><time className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{timeFormat.format(new Date(activity.at))}</time></div>
+          <div className="flex items-start justify-between gap-3"><p className="truncate text-sm font-medium group-hover:text-primary">{activity.title}</p><time className="shrink-0 text-xs tabular-nums text-muted-foreground">{timeFormat.format(new Date(activity.at))}</time></div>
           <p className="mt-1 truncate text-xs text-muted-foreground">{activity.detail}</p>
         </div>
       </Link>
@@ -462,7 +462,7 @@ function ModuleOverviewRow({ module }: { module: ModuleRow }) {
         <div className="min-w-0"><p className="text-sm font-semibold">{module.label}</p><p className="mt-0.5 truncate text-xs text-muted-foreground">{module.description}</p></div>
       </div>
       <dl className="grid grid-cols-3 gap-3 border-l-0 lg:border-l lg:border-border lg:pl-6">
-        {module.values.map(([value, label]) => <div key={label} className="min-w-0"><dd className="text-lg font-semibold tabular-nums sm:text-xl">{value}</dd><dt className="mt-0.5 truncate text-[11px] text-muted-foreground">{label}</dt></div>)}
+        {module.values.map(([value, label]) => <div key={label} className="min-w-0"><dd className="text-lg font-semibold tabular-nums sm:text-xl">{value}</dd><dt className="mt-0.5 truncate text-xs text-muted-foreground">{label}</dt></div>)}
       </dl>
       <ArrowUpRight className="hidden size-4 text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary lg:block" />
     </Link>
@@ -470,5 +470,5 @@ function ModuleOverviewRow({ module }: { module: ModuleRow }) {
 }
 
 function EmptyLine({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-28 items-center justify-center border-y border-dashed border-border px-5 text-center text-sm text-muted-foreground">{children}</div>;
+  return <div className="admin-empty flex min-h-28 items-center justify-center">{children}</div>;
 }

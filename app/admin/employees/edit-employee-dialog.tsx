@@ -8,6 +8,7 @@ import {
   FileBadge,
   KeyRound,
   MapPin,
+  Pencil,
   ReceiptText,
   Save,
   UserRound,
@@ -165,13 +166,15 @@ export function EditEmployeeDialog({
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size="icon"
+        aria-label={`แก้ไข ${employee.name}`}
+        title="แก้ไข"
         onClick={() => {
           setSection("personal");
           setOpen(true);
         }}
       >
-        แก้ไข
+        <Pencil />
       </Button>
 
       <DialogContent className="max-h-[92vh] overflow-hidden p-0 sm:max-w-5xl">

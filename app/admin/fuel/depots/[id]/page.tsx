@@ -68,7 +68,7 @@ export default async function DepotPage({
             ["ย้ายออกรวม", depot.transferredOutLitres],
             ["คงเหลือ", depot.balanceLitres],
           ].map(([label, value]) => (
-            <div key={label as string} className="rounded-lg border p-3">
+            <div key={label as string} className="rounded-lg border bg-card p-3">
               <dt className="text-sm text-muted-foreground">{label}</dt>
               <dd className="text-xl font-semibold tabular-nums">{fmtLitres(value as number)} ลิตร</dd>
             </div>

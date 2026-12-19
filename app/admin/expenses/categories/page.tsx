@@ -55,7 +55,7 @@ export default async function ExpenseCategoriesPage() {
       </div>
 
       {types.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">ยังไม่มีหมวดค่าใช้จ่าย — เพิ่มประเภทแรก เช่น ค่าเดินทาง ค่าอาหาร ค่าวัสดุ</p>
+        <p className="admin-empty">ยังไม่มีหมวดค่าใช้จ่าย — เพิ่มประเภทแรก เช่น ค่าเดินทาง ค่าอาหาร ค่าวัสดุ</p>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
           {types.map((type) => (

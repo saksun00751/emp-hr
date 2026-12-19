@@ -55,7 +55,7 @@ export default async function WorksitesPage() {
       </div>
 
       {worksites.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">ยังไม่มีไซต์งาน</p>
+        <p className="admin-empty">ยังไม่มีไซต์งาน</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {worksites.map((worksite) => (

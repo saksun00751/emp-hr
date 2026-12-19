@@ -50,7 +50,7 @@ export default async function FuelAuditPage({
         </div>
       </div>
 
-      <form className="flex flex-wrap items-end gap-3">
+      <form className="admin-panel flex flex-wrap items-end gap-3 p-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor="table">ประเภทข้อมูล</Label>
           <NativeSelect id="table" name="table" defaultValue={table ?? ""}>
@@ -76,40 +76,42 @@ export default async function FuelAuditPage({
       </form>
 
       {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">ไม่มีประวัติในช่วงนี้</p>
+        <p className="admin-empty">ไม่มีประวัติในช่วงนี้</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>เวลา</TableHead>
-              <TableHead>ผู้แก้ไข</TableHead>
-              <TableHead>ข้อมูล</TableHead>
-              <TableHead>การกระทำ</TableHead>
-              <TableHead>รายละเอียด (เดิม → ใหม่)</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {entries.map((e) => (
-              <TableRow key={e.id}>
-                <TableCell className="whitespace-nowrap align-top">{fmtDateTime(e.changedAt)}</TableCell>
-                <TableCell className="align-top">{e.changedByName ?? "ระบบ"}</TableCell>
-                <TableCell className="align-top">{AUDIT_TABLE_LABELS[e.tableName]}</TableCell>
-                <TableCell className="align-top">
-                  <Badge variant={e.action === "delete" ? "destructive" : "secondary"}>{ACTION_LABELS[e.action]}</Badge>
-                </TableCell>
-                <TableCell>
-                  <ul className="flex flex-col gap-0.5 text-xs">
-                    {e.changes.map((c) => (
-                      <li key={c.field}>
-                        <code>{c.field}</code>: {show(c.before)} → {show(c.after)}
-                      </li>
-                    ))}
-                  </ul>
-                </TableCell>
+        <div className="admin-panel overflow-x-auto p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>เวลา</TableHead>
+                <TableHead>ผู้แก้ไข</TableHead>
+                <TableHead>ข้อมูล</TableHead>
+                <TableHead>การกระทำ</TableHead>
+                <TableHead>รายละเอียด (เดิม → ใหม่)</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {entries.map((e) => (
+                <TableRow key={e.id}>
+                  <TableCell className="whitespace-nowrap align-top">{fmtDateTime(e.changedAt)}</TableCell>
+                  <TableCell className="align-top">{e.changedByName ?? "ระบบ"}</TableCell>
+                  <TableCell className="align-top">{AUDIT_TABLE_LABELS[e.tableName]}</TableCell>
+                  <TableCell className="align-top">
+                    <Badge variant={e.action === "delete" ? "destructive" : "secondary"}>{ACTION_LABELS[e.action]}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    <ul className="flex flex-col gap-0.5 text-xs">
+                      {e.changes.map((c) => (
+                        <li key={c.field}>
+                          <code>{c.field}</code>: {show(c.before)} → {show(c.after)}
+                        </li>
+                      ))}
+                    </ul>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </div>
   );

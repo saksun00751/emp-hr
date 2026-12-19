@@ -55,7 +55,7 @@ export default async function RepairTypesPage() {
       </div>
 
       {types.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">ยังไม่มีประเภทการซ่อม — เพิ่มประเภทแรก เช่น รถประจำตัว เครื่องจักร อุปกรณ์</p>
+        <p className="admin-empty">ยังไม่มีประเภทการซ่อม — เพิ่มประเภทแรก เช่น รถประจำตัว เครื่องจักร อุปกรณ์</p>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
           {types.map((type) => (

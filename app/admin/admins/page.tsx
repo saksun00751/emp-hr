@@ -46,7 +46,7 @@ export default async function AdminsPage() {
       </div>
 
       {admins.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl border border-dashed border-primary/25 px-5 py-16 text-center">
+        <div className="flex flex-col items-center rounded-2xl border border-dashed border-primary/25 bg-card px-5 py-16 text-center">
           <span className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><ShieldUser aria-hidden="true" /></span>
           <h2 className="font-semibold">ยังไม่มีผู้ดูแลระบบ</h2>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">สร้างบัญชีเพื่อมอบหมายให้บุคคลอื่นช่วยดูแลข้อมูลในระบบ</p>

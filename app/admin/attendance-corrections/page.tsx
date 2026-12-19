@@ -47,7 +47,7 @@ export default async function AttendanceCorrectionsPage({ searchParams }: { sear
       <Link href="/admin/attendance-corrections?status=all" className={chip(!status)}>ทั้งหมด ({total})</Link>
       {CORRECTION_STATUSES.map((key) => <Link key={key} href={`/admin/attendance-corrections?status=${key}`} className={chip(status === key)}>{CORRECTION_STATUS_LABELS[key]} ({counts[key]})</Link>)}
     </div>
-    {requests.length === 0 ? <p className="text-sm text-muted-foreground">ไม่มีคำขอตามสถานะที่เลือก</p> :
+    {requests.length === 0 ? <p className="admin-empty">ไม่มีคำขอตามสถานะที่เลือก</p> :
       <div className="space-y-4">{requests.map((request) => <CorrectionRow key={request.id} request={request} canDecide={canDecide} />)}</div>}
   </div>;
 }
