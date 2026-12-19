@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:reset": "RUN_RESET_TESTS=1 vitest run tests/integration/data-reset.test.ts",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "db:check": "node scripts/check-database.mjs",
