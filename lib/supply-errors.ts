@@ -35,6 +35,8 @@ const SIMPLE: Record<string, [SupplyErrorCode, string]> = {
   SUPPLY_ITEM_UNAVAILABLE: ["item_unavailable", "มีรายการที่ปิดใช้งานหรือไม่พบในคลัง"],
   SUPPLY_NOTE_REQUIRED: ["note_required", "กรุณาระบุเหตุผลหรือหมายเหตุ"],
   SUPPLY_PERSON_NOT_FOUND: ["person_not_found", "ไม่พบพนักงาน"],
+  SUPPLY_LOOKUP_INACTIVE: ["invalid_request", "ประเภทหรือหน่วยนับนี้ถูกปิดใช้งาน กรุณาเปิดใช้งานก่อน"],
+  SUPPLY_DUPLICATE_ITEM: ["invalid_request", "มีของชื่อนี้อยู่แล้ว"],
 };
 
 function parseDetail(details: string | null | undefined): Record<string, unknown> {

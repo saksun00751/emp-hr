@@ -22,6 +22,10 @@ describe("toSupplyError", () => {
     expect((toSupplyError({ message: "SUPPLY_INVALID" }) as SupplyError).code).toBe("invalid_request");
     expect((toSupplyError({ message: "SUPPLY_NOTE_REQUIRED" }) as SupplyError).code).toBe("note_required");
     expect((toSupplyError({ message: "SUPPLY_PERSON_NOT_FOUND" }) as SupplyError).code).toBe("person_not_found");
+    expect((toSupplyError({ message: "SUPPLY_LOOKUP_INACTIVE" }) as SupplyError).code).toBe("invalid_request");
+    expect(toSupplyError({ message: "SUPPLY_LOOKUP_INACTIVE" }).message).toContain("ปิดใช้งาน");
+    expect((toSupplyError({ message: "SUPPLY_DUPLICATE_ITEM" }) as SupplyError).code).toBe("invalid_request");
+    expect(toSupplyError({ message: "SUPPLY_DUPLICATE_ITEM" }).message).toContain("มีของชื่อนี้อยู่แล้ว");
   });
 
   it("passes unknown database errors through as plain errors", () => {
