@@ -37,7 +37,7 @@ export function NewRecordButtons({ defaultDepotId }: { defaultDepotId?: string }
     <div className="flex flex-wrap gap-2">
       {can.receiptCreate && (
         <Button onClick={() => { setKey((k) => k + 1); setReceiptOpen(true); }}>
-          <PackagePlus /> รับน้ำมัน
+          <PackagePlus /> ซื้อน้ำมันเข้า
         </Button>
       )}
       {can.issueCreate && (

@@ -53,7 +53,7 @@ export function ReceiptDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{receipt ? "แก้ไขรายการรับน้ำมัน" : "รับน้ำมันเข้าคลัง"}</DialogTitle>
+          <DialogTitle>{receipt ? "แก้ไขรายการซื้อน้ำมันเข้า" : "ซื้อน้ำมันเข้า"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submitKeepingInput(action)} className="flex flex-col gap-3">
           {receipt && <input type="hidden" name="id" value={receipt.id} />}
