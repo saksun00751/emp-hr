@@ -130,7 +130,11 @@ export default async function AdminLayout({
     peopleLinks.push({ type: "link", href: "/admin/attendance-corrections", icon: "history", label: "ขอลงเวลาย้อนหลัง", description: "คำขอจากแอปที่รอเลือกเวลา" });
   }
   if (canViewSupplies) {
-    operationsLinks.push({ type: "link", href: "/admin/supplies", label: "เบิกของ", description: "คำขอเบิกของจากแอป" });
+    operationsLinks.push(
+      { type: "link", href: "/admin/supplies", icon: "supplies", label: "ใบเบิกของ", description: "คำขอเบิกของจากแอป" },
+      { type: "link", href: "/admin/supplies/stock", icon: "supplies", label: "คลังเบิกของ", description: "ยอดคงเหลือ รับเข้า ปรับยอด" },
+      { type: "link", href: "/admin/supplies/settings", icon: "categories", label: "ตั้งค่าเบิกของ", description: "ประเภท หน่วย และรายการของ" }
+    );
   }
   if (canViewExpenses) {
     financeLinks.push(
@@ -232,7 +236,7 @@ export default async function AdminLayout({
   addGroup("assets", "ทรัพย์สินบริษัท", "assets", ["/admin/vehicles"]);
   addGroup("fuel", "คลังน้ำมัน", "fuel", ["/admin/fuel", "/admin/fuel/vehicles", "/admin/fuel/reports", "/admin/fuel/keepers", "/admin/fuel/settings"]);
   addGroup("repairs", "การซ่อม", "operations", ["/admin/repairs", "/admin/repairs/types"]);
-  addLink("/admin/supplies", "supplies");
+  addGroup("supplies", "เบิกของ", "supplies", ["/admin/supplies", "/admin/supplies/stock", "/admin/supplies/settings"]);
   addGroup("expenses", "ค่าใช้จ่าย", "finance", ["/admin/expenses", "/admin/expenses/categories"]);
   if (reportLinks.length) {
     navItems.push({ type: "group", id: "reports", label: "รายงาน", icon: "reports", children: reportLinks });
