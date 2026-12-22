@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth";
 import { listVehicles, PermissionDeniedError } from "@/lib/vehicles";
 import { listEmployees } from "@/lib/employees";
+import { signedVehiclePhotoUrls } from "@/lib/vehicle-photos";
 import { listAllCatalogs, type VehicleCatalogs } from "@/lib/vehicle-catalog";
 import { Button } from "@/components/ui/button";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
@@ -67,6 +68,14 @@ export default async function VehiclesPage() {
     catalogs = { types: [], brands: [], models: [] };
   }
 
+  // Best-effort too: a storage failure only costs the pictures.
+  let photoUrls = new Map<string, string>();
+  try {
+    photoUrls = await signedVehiclePhotoUrls(vehicles.map((vehicle) => vehicle.photoPath));
+  } catch {
+    photoUrls = new Map();
+  }
+
   return (
     <div className="admin-page">
       <div className="admin-page-header">
@@ -93,6 +102,7 @@ export default async function VehiclesPage() {
             <VehicleRow
               key={vehicle.id}
               vehicle={vehicle}
+              photoUrl={vehicle.photoPath ? photoUrls.get(vehicle.photoPath) : undefined}
               employees={employees}
               canUpdate={canUpdate}
               canDelete={canDelete}

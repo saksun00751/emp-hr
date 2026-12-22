@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/ui/date-picker";
 import type { VehicleCatalogs } from "@/lib/vehicle-catalog";
 import { VehicleCatalogFields } from "./vehicle-catalog-fields";
+import { VehiclePhotoField } from "./vehicle-photo-field";
 import { toast } from "sonner";
 
 const initialState: VehiclesActionState = {};
@@ -62,6 +63,7 @@ export function CreateVehicleForm({ catalogs }: { catalogs: VehicleCatalogs }) {
               <DatePicker id="insuranceExpiryDate" name="insuranceExpiryDate" />
             </div>
           </div>
+          <VehiclePhotoField id="photo" />
           {state.error && (
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
               {state.error}

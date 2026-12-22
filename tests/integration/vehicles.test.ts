@@ -445,3 +445,65 @@ describe("vehicle catalog references", () => {
     );
   });
 });
+
+describe("vehicle photos", () => {
+  const png = () => new File([new Uint8Array([137, 80, 78, 71])], "car.png", { type: "image/png" });
+
+  async function exists(path: string) {
+    const { data } = await createServiceRoleSupabaseClient().storage.from("vehicle-photos").download(path);
+    return data !== null;
+  }
+
+  async function owner() {
+    const username = uniqueUsername("owner-photo");
+    await seedOwner(username, "password123");
+    return signInAs(username, "password123");
+  }
+
+  it("stores, keeps, replaces and removes a vehicle's photo", async () => {
+    const supabase = await owner();
+    const input = await minimalInput();
+
+    const created = await createVehicle(supabase, { ...input, photo: png() });
+    expect(created.photoPath).toBeTruthy();
+    expect(await exists(created.photoPath!)).toBe(true);
+
+    const untouched = await updateVehicle(supabase, created.id, input);
+    expect(untouched.photoPath).toBe(created.photoPath);
+
+    // A new file wins over the remove checkbox.
+    const replaced = await updateVehicle(supabase, created.id, { ...input, photo: png(), removePhoto: true });
+    expect(replaced.photoPath).not.toBe(created.photoPath);
+    expect(await exists(replaced.photoPath!)).toBe(true);
+    expect(await exists(created.photoPath!)).toBe(false);
+
+    const removed = await updateVehicle(supabase, created.id, { ...input, removePhoto: true });
+    expect(removed.photoPath).toBeNull();
+    expect(await exists(replaced.photoPath!)).toBe(false);
+  });
+
+  it("reports photo files when the vehicles menu is reset (dry run)", async () => {
+    const supabase = await owner();
+    const vehicle = await createVehicle(supabase, { ...(await minimalInput()), photo: png() });
+
+    const { data, error } = await supabase.rpc("reset_data", { p_target: "vehicles", p_dry_run: true });
+
+    expect(error).toBeNull();
+    expect(data.files).toContainEqual({ bucket: "vehicle-photos", path: vehicle.photoPath });
+  });
+
+  it("rejects a bad file without saving, and leaves no file behind when the write fails", async () => {
+    const supabase = await owner();
+    const input = await minimalInput();
+    const bad = new File([new Uint8Array([1])], "car.gif", { type: "image/gif" });
+
+    await expect(createVehicle(supabase, { ...input, photo: bad })).rejects.toThrow("รองรับเฉพาะรูป");
+
+    await createVehicle(supabase, input);
+    const storage = createServiceRoleSupabaseClient().storage.from("vehicle-photos");
+    const before = (await storage.list("vehicles", { limit: 1000 })).data?.length ?? 0;
+    await expect(createVehicle(supabase, { ...input, photo: png() })).rejects.toThrow("ทะเบียนรถนี้ถูกใช้งานอยู่แล้ว");
+    const after = (await storage.list("vehicles", { limit: 1000 })).data?.length ?? 0;
+    expect(after).toBe(before);
+  });
+});

@@ -59,7 +59,7 @@ export default async function HolidaysPage({
           </p>
           <h1 className="text-3xl font-semibold tracking-tight">วันหยุดบริษัท</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            วันเหล่านี้และวันอาทิตย์ไม่หักโควตาลา มีผลกับคำขอที่ยื่นหลังจากเพิ่มวันหยุด
+            วันที่เปิดไว้และวันอาทิตย์ไม่หักโควตาลา มีผลกับคำขอที่ยื่นหลังจากเปลี่ยน
           </p>
         </div>
         <form key={year} method="get" className="flex items-center gap-2">
@@ -71,7 +71,7 @@ export default async function HolidaysPage({
           <Button type="submit" variant="outline">ดู</Button>
         </form>
       </div>
-      <HolidayList key={year} holidays={holidays} canUpdate={canUpdate} />
+      <HolidayList key={year} year={year} holidays={holidays} canUpdate={canUpdate} />
     </div>
   );
 }

@@ -7,9 +7,10 @@ import {
   retireVehicle,
   unassignVehicle,
   updateVehicle,
-  type CreateVehicleInput,
+  type UpdateVehicleInput,
 } from "@/lib/vehicles";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
+import { chosenPhoto } from "@/lib/vehicle-photo-rules";
 
 /**
  * Server Actions behind the /admin/vehicles UI — thin wrappers around
@@ -26,10 +27,12 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
-function readVehicleInput(formData: FormData): CreateVehicleInput {
+function readVehicleInput(formData: FormData): UpdateVehicleInput {
   const str = (key: string) => formData.get(key)?.toString().trim() || null;
 
   return {
+    photo: chosenPhoto(formData.get("photo")),
+    removePhoto: formData.get("removePhoto") === "on",
     brandId: formData.get("brandId")?.toString() ?? "",
     modelId: formData.get("modelId")?.toString() ?? "",
     typeId: formData.get("typeId")?.toString() ?? "",
