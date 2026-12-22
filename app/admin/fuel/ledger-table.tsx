@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { LedgerRow } from "@/lib/fuel/depots";
 import { fmtDateTime, fmtLitres, fmtMeter } from "./format";
 import { RecordRowActions } from "./record-buttons";
+import { ViewRecordButton } from "./record-view";
 
 const KIND_LABELS: Record<LedgerRow["kind"], string> = {
   receipt: "รับ",
@@ -62,21 +63,6 @@ export function LedgerTable({
                     มิเตอร์ {fmtMeter(r.meterBefore)} → {fmtMeter(r.meterAfter)}
                   </div>
                 )}
-                {r.fileCount > 0 && (
-                  <div className="mt-0.5 flex gap-2 text-xs">
-                    {r.kind === "receipt" && r.fileCount === 1 && r.recordedVia !== "app" ? (
-                      <a className="underline" href={`/admin/fuel/attachment/receipt/${r.id}`} target="_blank">
-                        ไฟล์
-                      </a>
-                    ) : (
-                      Array.from({ length: Math.min(r.fileCount, 3) }, (_, i) => (
-                        <a key={i} className="underline" href={`/admin/fuel/attachment/${r.kind === "receipt" || r.kind === "issue" ? r.kind : "transfer"}/${r.id}?n=${i + 1}`} target="_blank">
-                          รูป {i + 1}
-                        </a>
-                      ))
-                    )}
-                  </div>
-                )}
               </TableCell>
               <TableCell className={`text-right tabular-nums ${r.deltaLitres < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>
                 {r.deltaLitres > 0 ? "+" : ""}
@@ -85,7 +71,10 @@ export function LedgerTable({
               {showRunning && <TableCell className="text-right tabular-nums">{fmtLitres(r.runningBalance)}</TableCell>}
               <TableCell>{r.recordedBy ?? "-"}</TableCell>
               <TableCell>
-                <RecordRowActions kind={r.kind === "transfer_in" || r.kind === "transfer_out" ? "transfer" : r.kind} id={r.id} />
+                <div className="flex justify-end gap-1">
+                  <ViewRecordButton row={r} kindLabel={KIND_LABELS[r.kind]} detail={rowLabel(r)} />
+                  <RecordRowActions kind={r.kind === "transfer_in" || r.kind === "transfer_out" ? "transfer" : r.kind} id={r.id} />
+                </div>
               </TableCell>
             </TableRow>
           ))}
