@@ -4,9 +4,10 @@ import { getCurrentProfile } from "@/lib/auth";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { PermissionDeniedError, SUPPLY_STATUSES, SUPPLY_STATUS_LABELS, countSuppliesByStatus, listAllSupplies, listIssuePeople, type SupplyStatus } from "@/lib/supplies";
-import { listItems } from "@/lib/supply-catalog";
+import { getSupplySummary, listItems } from "@/lib/supply-catalog";
 import { IssueDialog } from "./issue-dialog";
 import { SuppliesNav } from "./supplies-nav";
+import { SupplySummaryStrip } from "./supply-summary";
 import { SupplyRow } from "./supply-row";
 
 export const metadata = { title: "เบิกของ" };
@@ -22,9 +23,9 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
   const canDecide = canPerform(profile, "supplies", "update", grants);
   const canIssue = canDecide;
 
-  let requests, counts;
+  let requests, counts, summary;
   try {
-    [requests, counts] = await Promise.all([listAllSupplies(supabase, status), countSuppliesByStatus(supabase)]);
+    [requests, counts, summary] = await Promise.all([listAllSupplies(supabase, status), countSuppliesByStatus(supabase), getSupplySummary(supabase)]);
   } catch (error) {
     if (error instanceof PermissionDeniedError) {
       return <div className="admin-page"><h1 className="text-3xl font-semibold">เบิกของ</h1><p>บัญชีนี้ไม่มีสิทธิ์ดูคำขอเบิกของ กรุณาขอสิทธิ์ supplies:read</p></div>;
@@ -41,11 +42,12 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
       <div className="flex flex-col gap-2">
         <p className="admin-eyebrow">คำขอจากแอปพนักงาน</p>
         <h1 className="text-3xl font-semibold tracking-tight">เบิกของ</h1>
-        <p className="text-sm text-muted-foreground">ตรวจรายการและเหตุผลก่อนอนุมัติหรือปฏิเสธ พนักงานจะเห็นผลในแอป</p>
+        <p className="text-sm text-muted-foreground">กด “อนุมัติ” เพื่ออนุมัติตามที่ขอและตัดสต็อกทันที หรือ “แก้จำนวน” เพื่อลดจำนวนก่อนอนุมัติ</p>
       </div>
       {canIssue && <IssueDialog people={issuePeople} items={issueItems.map((item) => ({ id: item.id, name: item.name, unitName: item.unitName, balance: item.balance }))} />}
     </div>
     <SuppliesNav current="/admin/supplies" />
+    <SupplySummaryStrip summary={summary} />
     <div className="flex flex-wrap gap-2" aria-label="กรองตามสถานะ">
       <Link href="/admin/supplies?status=all" className={chip(!status)}>ทั้งหมด ({total})</Link>
       {SUPPLY_STATUSES.map((key) => <Link key={key} href={`/admin/supplies?status=${key}`} className={chip(status === key)}>{SUPPLY_STATUS_LABELS[key]} ({counts[key]})</Link>)}
