@@ -46,7 +46,7 @@ export function StockList({ items, categories, units, canReceive, canUpdate, can
     {visible.length === 0 ? <p className="admin-empty">ไม่พบของตามที่ค้นหา</p> :
       <div className="space-y-2">{visible.map((item) => {
         const canDeleteItem = canDelete && !item.hasHistory;
-        return <article key={item.id} className="admin-panel flex flex-wrap items-center justify-between gap-3">
+        return <article key={item.id} className="admin-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div>
             <p className="font-semibold">{item.name} {!item.isActive && <Badge variant="outline">ปิดใช้งาน</Badge>}</p>
             <p className="text-xs text-muted-foreground">{item.categoryName} · เกณฑ์ใกล้หมด {item.lowStockThreshold} {item.unitName}</p>

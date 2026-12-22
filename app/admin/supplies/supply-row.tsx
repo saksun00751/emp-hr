@@ -73,7 +73,7 @@ export function SupplyRow({ request, canDecide }: { request: AdminSupplyRequest;
   const [editing, setEditing] = useState(false);
   const pendingNow = request.status === "pending";
   const shortLine = pendingNow ? request.lines.find((line) => line.qtyRequested > line.inStock) : undefined;
-  return <article className="admin-panel space-y-4">
+  return <article className="admin-panel space-y-4 p-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <p className="font-semibold">คำขอ #{request.requestNo} · {request.personName || "ไม่พบชื่อพนักงาน"}</p>

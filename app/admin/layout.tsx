@@ -130,7 +130,7 @@ export default async function AdminLayout({
     peopleLinks.push({ type: "link", href: "/admin/attendance-corrections", icon: "history", label: "ขอลงเวลาย้อนหลัง", description: "คำขอจากแอปที่รอเลือกเวลา" });
   }
   if (canViewSupplies) {
-    operationsLinks.push({ type: "link", href: "/admin/supplies", icon: "supplies", label: "เบิกของ", description: "ใบเบิก คลัง และการตั้งค่า" });
+    operationsLinks.push({ type: "link", href: "/admin/supplies", icon: "supplies", label: "เบิกของ", description: "ใบเบิกและคลัง" });
   }
   if (canViewExpenses) {
     financeLinks.push(
