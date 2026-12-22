@@ -7,6 +7,7 @@ import { CreateAdminForm } from "./create-admin-form";
 import { AdminDirectory } from "./admin-directory";
 import { ShieldUser } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "จัดการผู้ดูแลระบบ",
@@ -45,6 +46,7 @@ export default async function AdminsPage() {
           </p>
         </div>
         {admins.length > 0 && <CreateAdminForm presets={presets} />}
+        <GuideButton guide="admins" />
       </div>
 
       {admins.length === 0 ? (

@@ -9,6 +9,7 @@ import { listThaiAddresses, type ThaiProvince } from "@/lib/thai-addresses";
 import { CreateEmployeeForm } from "./create-employee-form";
 import { EmployeeDirectory } from "./employee-directory";
 import { QuickCreateUserForm } from "./quick-create-user-form";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "พนักงาน",
@@ -86,15 +87,18 @@ export default async function EmployeesPage() {
             จัดการข้อมูลพนักงานแบบเต็มรูปแบบ ทั้งข้อมูลส่วนตัว ที่อยู่ เอกสารประจำตัว ผู้ติดต่อฉุกเฉิน และข้อมูลการจ้างงาน
           </p>
         </div>
-        {canCreate && (
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-            <CreateEmployeeForm
-              departments={departments}
-              thaiAddresses={thaiAddresses}
-            />
-            <QuickCreateUserForm />
-          </div>
-        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+          {canCreate && (
+            <>
+              <CreateEmployeeForm
+                departments={departments}
+                thaiAddresses={thaiAddresses}
+              />
+              <QuickCreateUserForm />
+            </>
+          )}
+          <GuideButton guide="employees" />
+        </div>
       </div>
 
       {employees.length === 0 ? (

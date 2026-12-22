@@ -15,6 +15,7 @@ import {
 } from "@/lib/repairs";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { RepairRow } from "./repair-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "แจ้งซ่อม",
@@ -89,6 +90,7 @@ export default async function RepairsPage({ searchParams }: { searchParams: Prom
         <Button variant="outline" nativeButton={false} render={<Link href="/admin/repairs/types" />}>
           ประเภทการซ่อม
         </Button>
+        <GuideButton guide="repairs" />
       </div>
 
       <div className="flex flex-wrap gap-2" aria-label="กรองตามสถานะ">

@@ -4,6 +4,7 @@ import { listDepartments, PermissionDeniedError } from "@/lib/departments";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { DepartmentBrowser } from "./department-browser";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "แผนก",
@@ -49,6 +50,7 @@ export default async function DepartmentsPage() {
             จัดการรายชื่อแผนกและตำแหน่งย่อยที่ใช้กำหนดสังกัดของพนักงาน
           </p>
         </div>
+        <GuideButton guide="departments" />
       </div>
 
       <DepartmentBrowser departments={departments} canCreate={canCreate} canDelete={canDelete} />

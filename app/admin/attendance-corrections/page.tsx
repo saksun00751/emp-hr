@@ -8,6 +8,7 @@ import {
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CorrectionRow } from "./correction-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = { title: "ขอลงเวลาย้อนหลัง" };
 
@@ -42,6 +43,7 @@ export default async function AttendanceCorrectionsPage({ searchParams }: { sear
           พนักงานแจ้งวัน ไซต์งาน รูป และเหตุผล — ผู้ดูแลเป็นคนเลือกเวลาเข้างานและเลิกงานเมื่ออนุมัติ ระบบจะสร้างบันทึกเวลาให้ทันที
         </p>
       </div>
+      <GuideButton guide="attendanceCorrections" />
     </div>
     <div className="flex flex-wrap gap-2" aria-label="กรองตามสถานะ">
       <Link href="/admin/attendance-corrections?status=all" className={chip(!status)}>ทั้งหมด ({total})</Link>

@@ -8,6 +8,7 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { HolidayList } from "./holiday-list";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "วันหยุด",
@@ -70,6 +71,7 @@ export default async function HolidaysPage({
           </NativeSelect>
           <Button type="submit" variant="outline">ดู</Button>
         </form>
+        <GuideButton guide="leaveHolidays" />
       </div>
       <HolidayList key={year} year={year} holidays={holidays} canUpdate={canUpdate} />
     </div>

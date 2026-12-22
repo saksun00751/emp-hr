@@ -8,6 +8,7 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { Badge } from "@/components/ui/badge";
 import { ACTIVE_RESOURCES } from "./permission-labels";
 import { CreatePresetForm } from "./create-preset-form";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "สิทธิ์การเข้าถึง",
@@ -57,6 +58,7 @@ export default async function PermissionsPage() {
           สร้างชุดสิทธิ์ตามหน้าที่ แล้วกำหนดให้ผู้ดูแลระบบแต่ละคน
         </p></div>
         <CreatePresetForm />
+        <GuideButton guide="permissions" />
       </div>
 
       <section>

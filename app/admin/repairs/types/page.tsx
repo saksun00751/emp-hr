@@ -6,6 +6,7 @@ import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CreateRepairTypeForm } from "./create-repair-type-form";
 import { RepairTypeRow } from "./repair-type-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "ประเภทการซ่อม",
@@ -52,6 +53,7 @@ export default async function RepairTypesPage() {
           </p>
         </div>
         {canCreate && <CreateRepairTypeForm />}
+        <GuideButton guide="repairTypes" />
       </div>
 
       {types.length === 0 ? (

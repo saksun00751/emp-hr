@@ -6,6 +6,7 @@ import { fmtLitres } from "../format";
 import { fuelPageContext, NoAccess } from "../page-context";
 import { DepotDialog } from "./depot-dialog";
 import { DepotActiveToggle, DepotDeleteButton, FuelTypeCard, NewFuelTypeCard } from "./settings-forms";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = { title: "ตั้งค่าคลังน้ำมัน" };
 
@@ -32,6 +33,7 @@ export default async function FuelSettingsPage() {
           <h1 className="text-3xl font-semibold tracking-tight">ตั้งค่า</h1>
         </div>
         {canCreate && <DepotDialog fuelTypes={activeTypes} />}
+        <GuideButton guide="fuelSettings" />
       </div>
 
       <section className="flex flex-col gap-2">

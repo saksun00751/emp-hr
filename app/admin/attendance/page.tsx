@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "เวลาเข้า-ออกงาน",
@@ -113,6 +114,7 @@ export default async function AttendancePage({
             บันทึกจากแอปพนักงาน ตรวจรัศมีกับไซต์ประจำของแต่ละคน · เวลาตามเขตเวลากรุงเทพฯ
           </p>
         </div>
+        <GuideButton guide="attendance" />
       </div>
 
       <form key={JSON.stringify(filter)} method="get" className="admin-panel flex flex-wrap items-end gap-3 p-4">

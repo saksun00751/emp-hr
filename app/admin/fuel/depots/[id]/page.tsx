@@ -12,6 +12,7 @@ import { fmtLitres } from "../../format";
 import { LedgerTable } from "../../ledger-table";
 import { fuelPageContext, NoAccess } from "../../page-context";
 import { NewRecordButtons } from "../../record-buttons";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -57,6 +58,7 @@ export default async function DepotPage({
             </h1>
           </div>
           {depot.isActive && <NewRecordButtons defaultDepotId={depot.id} />}
+          <GuideButton guide="fuel" />
         </div>
 
         <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">

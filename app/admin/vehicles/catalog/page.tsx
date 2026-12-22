@@ -5,6 +5,7 @@ import { listAllCatalogs, PermissionDeniedError } from "@/lib/vehicle-catalog";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CatalogSection } from "./catalog-section";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "ประเภท ยี่ห้อ และรุ่นรถ",
@@ -49,6 +50,7 @@ export default async function VehicleCatalogPage() {
             รายการที่ใช้เลือกตอนเพิ่มหรือแก้ไขรถ ปิดใช้งานเพื่อซ่อนจากตัวเลือก (รถที่ใช้อยู่จะไม่ถูกกระทบ)
           </p>
         </div>
+        <GuideButton guide="vehicleCatalog" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">

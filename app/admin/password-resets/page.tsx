@@ -5,6 +5,7 @@ import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { PermissionDeniedError, RESET_STATUSES, RESET_STATUS_LABELS, countPasswordResetsByStatus, listPasswordResets, type ResetStatus } from "@/lib/password-resets";
 import { ResetRow } from "./reset-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = { title: "คำขอรีเซ็ตรหัสผ่าน" };
 
@@ -37,6 +38,7 @@ export default async function PasswordResetsPage({ searchParams }: { searchParam
         <h1 className="text-3xl font-semibold tracking-tight">คำขอรีเซ็ตรหัสผ่าน</h1>
         <p className="text-sm text-muted-foreground">พนักงานที่เข้าแอปไม่ได้แจ้งลืมรหัสผ่านมาที่นี่ ตั้งรหัสผ่านชั่วคราวแล้วแจ้งพนักงานโดยตรง พนักงานจะถูกบังคับให้ตั้งรหัสใหม่หลังเข้าสู่ระบบ</p>
       </div>
+      <GuideButton guide="passwordResets" />
     </div>
     <div className="flex flex-wrap gap-2" aria-label="กรองตามสถานะ">
       <Link href="/admin/password-resets?status=all" className={chip(!status)}>ทั้งหมด ({total})</Link>

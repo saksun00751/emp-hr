@@ -9,6 +9,7 @@ import { fmtLitres } from "./format";
 import { LedgerTable } from "./ledger-table";
 import { fuelPageContext, NoAccess } from "./page-context";
 import { NewRecordButtons } from "./record-buttons";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = { title: "คลังน้ำมัน" };
 
@@ -35,6 +36,7 @@ export default async function FuelOverviewPage() {
             <h1 className="text-3xl font-semibold tracking-tight">คลังน้ำมัน</h1>
           </div>
           <NewRecordButtons />
+          <GuideButton guide="fuel" />
         </div>
 
         {depots.length === 0 ? (

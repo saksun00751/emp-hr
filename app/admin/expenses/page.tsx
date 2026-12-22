@@ -15,6 +15,7 @@ import {
 } from "@/lib/expenses";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { ExpenseRow } from "./expense-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "เบิกค่าใช้จ่าย",
@@ -89,6 +90,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <Button variant="outline" nativeButton={false} render={<Link href="/admin/expenses/categories" />}>
           หมวดค่าใช้จ่าย
         </Button>
+        <GuideButton guide="expenses" />
       </div>
 
       <div className="flex flex-wrap gap-2" aria-label="กรองตามสถานะ">

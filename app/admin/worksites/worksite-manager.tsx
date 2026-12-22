@@ -11,6 +11,7 @@ import { retireWorksiteAction, saveWorksiteAction } from "./actions";
 import { WorksiteForm, type Draft } from "./worksite-form";
 import { WorksiteList } from "./worksite-list";
 import type { MapFocus } from "./worksite-map";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 // Leaflet touches `window` on import, so it must never render on the server.
 const WorksiteMap = dynamic(() => import("./worksite-map"), {
@@ -144,6 +145,7 @@ export function WorksiteManager({
             <Plus /> เพิ่มไซต์งาน
           </Button>
         )}
+        <GuideButton guide="worksites" />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
