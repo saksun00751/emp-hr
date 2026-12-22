@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import type { Vehicle } from "@/lib/vehicles";
 import type { VehicleCatalogs } from "@/lib/vehicle-catalog";
 import { VehicleCatalogFields } from "./vehicle-catalog-fields";
+import { VehiclePhotoField } from "./vehicle-photo-field";
 import { isExpiringSoonOrPast } from "@/lib/vehicle-expiry";
 import {
   assignVehicleAction,
@@ -34,6 +35,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { toast } from "sonner";
+import { CarFront } from "lucide-react";
 
 const initialState: VehiclesActionState = {};
 
@@ -44,12 +46,15 @@ interface EmployeeOption {
 
 export function VehicleRow({
   vehicle,
+  photoUrl,
   employees,
   canUpdate,
   canDelete,
   catalogs,
 }: {
   vehicle: Vehicle;
+  /** Kept off `vehicle`: a fresh signed URL must not change the edit form's key and wipe it. */
+  photoUrl?: string;
   employees: EmployeeOption[];
   canUpdate: boolean;
   canDelete: boolean;
@@ -91,15 +96,30 @@ export function VehicleRow({
         (warn ? " border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/30" : "")
       }
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      <div className="flex items-start gap-3">
+        {photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimizable
+          <img
+            src={photoUrl}
+            alt={`${vehicle.brand} ${vehicle.model} ${vehicle.licensePlate}`}
+            width={100}
+            height={100}
+            className="size-[100px] shrink-0 rounded-md border object-cover"
+          />
+        ) : (
+          <div className="flex size-[100px] shrink-0 items-center justify-center rounded-md border border-dashed text-muted-foreground">
+            <CarFront className="size-8" aria-hidden />
+            <span className="sr-only">ยังไม่มีรูปรถ</span>
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
           <p className="font-semibold text-slate-800 dark:text-slate-100">
             {vehicle.brand} {vehicle.model}
           </p>
           <p className="text-sm text-slate-600 dark:text-slate-300">{vehicle.licensePlate}</p>
           <p className="text-xs text-muted-foreground">{vehicle.typeName ?? "ไม่ระบุประเภท"}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 flex-col gap-2">
           {canUpdate && (
             <Dialog open={editing} onOpenChange={setEditing}>
               <DialogTrigger render={<Button type="button" variant="outline" size="sm" />}>แก้ไข</DialogTrigger>
@@ -127,6 +147,7 @@ export function VehicleRow({
                       <DatePicker name="insuranceExpiryDate" defaultValue={vehicle.insuranceExpiryDate} />
                     </div>
                   </div>
+                  <VehiclePhotoField id={`photo-${vehicle.id}`} photoUrl={photoUrl} />
                   {updateState.error && (
                     <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                       {updateState.error}

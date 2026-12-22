@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
+import { removeVehiclePhoto, uploadVehiclePhoto } from "./vehicle-photos";
 
 export { PermissionDeniedError } from "./permissions";
 
@@ -36,10 +37,12 @@ export interface Vehicle {
   insuranceExpiryDate: string | null;
   isActive: boolean;
   assignedEmployeeId: string | null;
+  /** Object path in the `vehicle-photos` bucket. */
+  photoPath: string | null;
 }
 
 const VEHICLE_COLUMNS =
-  "id, brand, model, license_plate, brand_id, model_id, type_id, tax_expiry_date, insurance_expiry_date, is_active, assigned_employee_id, vehicle_types ( name )";
+  "id, brand, model, license_plate, brand_id, model_id, type_id, tax_expiry_date, insurance_expiry_date, is_active, assigned_employee_id, photo_path, vehicle_types ( name )";
 
 interface VehicleRow {
   id: string;
@@ -53,6 +56,7 @@ interface VehicleRow {
   insurance_expiry_date: string | null;
   is_active: boolean;
   assigned_employee_id: string | null;
+  photo_path: string | null;
   vehicle_types: { name: string } | { name: string }[] | null;
 }
 
@@ -71,6 +75,7 @@ function toVehicle(row: VehicleRow): Vehicle {
     insuranceExpiryDate: row.insurance_expiry_date,
     isActive: row.is_active,
     assignedEmployeeId: row.assigned_employee_id,
+    photoPath: row.photo_path,
   };
 }
 
@@ -81,9 +86,13 @@ export interface CreateVehicleInput {
   licensePlate: string;
   taxExpiryDate?: string | null;
   insuranceExpiryDate?: string | null;
+  photo?: File | null;
 }
 
-export type UpdateVehicleInput = CreateVehicleInput;
+export type UpdateVehicleInput = CreateVehicleInput & {
+  /** Drops the current photo; ignored when a new `photo` is given. */
+  removePhoto?: boolean;
+};
 
 function requireVehicleFields(input: CreateVehicleInput) {
   const licensePlate = input.licensePlate.trim();
@@ -157,10 +166,13 @@ export async function createVehicle(
 
   const { licensePlate } = requireVehicleFields(input);
 
+  const photoPath = input.photo ? await uploadVehiclePhoto(input.photo) : null;
+
   const serviceRole = createServiceRoleSupabaseClient();
   const { data, error } = await serviceRole
     .from("vehicles")
     .insert({
+      photo_path: photoPath,
       license_plate: licensePlate,
       brand_id: input.brandId,
       model_id: input.modelId,
@@ -172,6 +184,7 @@ export async function createVehicle(
     .single();
 
   if (error || !data) {
+    await removeVehiclePhoto(photoPath);
     throw vehicleWriteError(error, "ไม่สามารถเพิ่มรถได้");
   }
 
@@ -189,9 +202,26 @@ export async function updateVehicle(
   const { licensePlate } = requireVehicleFields(input);
 
   const serviceRole = createServiceRoleSupabaseClient();
+
+  // undefined leaves the column alone; null clears it.
+  let photoPath: string | null | undefined;
+  let previousPath: string | null = null;
+  if (input.photo || input.removePhoto) {
+    const { data: current, error: readError } = await serviceRole
+      .from("vehicles")
+      .select("photo_path")
+      .eq("id", id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!current) throw new Error("ไม่พบรถคันนี้");
+    previousPath = current.photo_path;
+    photoPath = input.photo ? await uploadVehiclePhoto(input.photo) : null;
+  }
+
   const { data, error } = await serviceRole
     .from("vehicles")
     .update({
+      photo_path: photoPath,
       license_plate: licensePlate,
       brand_id: input.brandId,
       model_id: input.modelId,
@@ -205,8 +235,12 @@ export async function updateVehicle(
     .single();
 
   if (error || !data) {
+    await removeVehiclePhoto(photoPath);
     throw vehicleWriteError(error, "ไม่พบรถคันนี้");
   }
+
+  // Only after the row no longer points at it.
+  await removeVehiclePhoto(previousPath);
 
   return toVehicle(data as unknown as VehicleRow);
 }
