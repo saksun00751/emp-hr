@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,15 +54,28 @@ export function EmployeeRow({
   }, [deleteState.notice, deleteState.error]);
 
   return (
-    <li className="group grid gap-3 px-4 py-4 transition hover:bg-secondary/35 sm:px-5 md:grid-cols-[0.75fr_1.35fr_1fr_1fr_0.8fr_1.2fr_7rem] md:items-center">
+    <li className="group grid gap-3 px-4 py-4 transition hover:bg-secondary/35 sm:px-5 md:grid-cols-[0.75fr_1.35fr_1.2fr_1fr_1fr_0.8fr_7rem] md:items-center">
       <div className="text-xs font-medium text-muted-foreground">
         <span className="mr-2 text-xs font-semibold uppercase md:hidden">ID</span>
         {employee.employeeCode}
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-2 md:block">
+      <div className="flex items-center gap-3">
+        {employee.avatarUrl ? (
+          // Plain <img>: Next's image optimizer can't cache per-request signed URLs.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={employee.avatarUrl} alt="" className="size-10 shrink-0 rounded-full object-cover" loading="lazy" />
+        ) : (
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            <UserRound className="size-5" aria-hidden />
+          </span>
+        )}
         <span className="font-medium text-slate-800 dark:text-slate-100">
           {employee.name}
         </span>
+      </div>
+      <div className="text-xs text-slate-500">
+        <span className="mr-2 text-xs font-semibold uppercase text-muted-foreground md:hidden">เบอร์โทรศัพท์</span>
+        {employee.phone ?? "ไม่มีเบอร์โทรศัพท์"}
       </div>
       <div className="text-sm text-slate-600 dark:text-slate-300">
         <span className="mr-2 text-xs font-semibold uppercase text-muted-foreground md:hidden">แผนก</span>
@@ -75,10 +88,6 @@ export function EmployeeRow({
       <div className="text-xs text-slate-500">
         <span className="mr-2 text-xs font-semibold uppercase text-muted-foreground md:hidden">สถานะ</span>
         {statusLabels[employee.status]}
-      </div>
-      <div className="text-xs text-slate-500">
-        <span className="mr-2 text-xs font-semibold uppercase text-muted-foreground md:hidden">เบอร์โทรศัพท์</span>
-        {employee.phone ?? "ไม่มีเบอร์โทรศัพท์"}
       </div>
 
       <div className="flex gap-2 md:justify-end">

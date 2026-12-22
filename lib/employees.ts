@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { signedAvatarUrls } from "./avatar-storage";
 import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import {
@@ -63,6 +64,8 @@ export interface Employee {
   lastName: string;
   nickname: string | null;
   name: string;
+  /** Signed URL of the profile photo; filled by `listEmployees` only. */
+  avatarUrl: string | null;
   position: string;
   positionId: string | null;
   departmentId: string | null;
@@ -106,7 +109,7 @@ const EMPLOYMENT_SELECT = `
     address_tambon, address_amphoe,
     address_province, address_postal_code, date_of_birth, nationality,
     identity_document_type, identity_document_ciphertext,
-    app_username, app_must_change_password,
+    app_username, app_must_change_password, avatar_path,
     emergency_contacts ( name, relationship, phone, is_primary )
   )
 `;
@@ -146,6 +149,7 @@ interface EmploymentRow {
     identity_document_ciphertext: string | null;
     app_username: string | null;
     app_must_change_password: boolean;
+    avatar_path: string | null;
     emergency_contacts: {
       name: string;
       relationship: string | null;
@@ -157,7 +161,8 @@ interface EmploymentRow {
 
 function toEmployee(
   row: EmploymentRow,
-  assignedVehicle: Employee["assignedVehicle"] = null
+  assignedVehicle: Employee["assignedVehicle"] = null,
+  avatarUrl: string | null = null
 ): Employee {
   const person = row.people;
   const primaryContact = person?.emergency_contacts?.find((c) => c.is_primary) ?? null;
@@ -173,6 +178,7 @@ function toEmployee(
     lastName,
     nickname: person?.nickname ?? null,
     name: `${person?.prefix ?? ""}${firstName} ${lastName}`.trim(),
+    avatarUrl,
     position: row.selected_position?.name ?? row.position,
     positionId: row.position_id,
     departmentId: row.department_id,
@@ -452,7 +458,10 @@ export async function listEmployees(supabase: SupabaseClient): Promise<Employee[
   const assignedVehicles = await Promise.all(
     rows.map((row) => getAssignedVehicleForEmployee(supabase, row.person_id))
   );
-  return rows.map((row, index) => toEmployee(row, assignedVehicles[index]));
+  const avatarUrls = await signedAvatarUrls(rows.map((row) => row.people?.avatar_path));
+  return rows.map((row, index) =>
+    toEmployee(row, assignedVehicles[index], avatarUrls.get(row.people?.avatar_path ?? "") ?? null)
+  );
 }
 
 /** Reads a single Employee by Person id. Requires `employees:read`. */
