@@ -205,10 +205,6 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
-::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-}
-
 /*
  ---break---
  */
@@ -254,12 +250,6 @@ a {
     text-rendering: optimizeLegibility;
     user-select: text;
     -webkit-user-select: text;
-  }
-
-  [data-theme-content] ::selection {
-    background: color-mix(in oklch, var(--primary) 28%, var(--background));
-    color: var(--foreground);
-    -webkit-text-fill-color: var(--foreground);
   }
 
   [data-theme-content] button,
