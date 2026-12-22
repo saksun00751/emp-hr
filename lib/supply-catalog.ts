@@ -3,6 +3,7 @@ import { PermissionDeniedError, requirePermission, type Action } from "./permiss
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { callSupplyRpc } from "./supply-db";
 import { SupplyError } from "./supply-errors";
+import { removeSupplyPhoto, signedSupplyPhotoUrls, uploadSupplyPhoto } from "./supply-photos";
 import { loadStock, one } from "./supply-lines";
 import { classifyStock, type StockStatus } from "./supply-view";
 
@@ -129,6 +130,8 @@ export interface AdminSupplyItem {
   status: StockStatus;
   /** True once the item has any stock movement; such items can only be deactivated. */
   hasHistory: boolean;
+  /** Short-lived signed URL of the item photo, or null. */
+  photoUrl: string | null;
 }
 
 interface ItemRow {
@@ -138,6 +141,7 @@ interface ItemRow {
   unit_id: string;
   low_stock_threshold: number;
   is_active: boolean;
+  photo_path: string | null;
   supply_categories: { name: string } | { name: string }[] | null;
   supply_units: { name: string } | { name: string }[] | null;
 }
@@ -147,11 +151,11 @@ export async function listItems(supabase: SupabaseClient, options: { filter?: "l
   await actorId(supabase, "read");
   const { data, error } = await db()
     .from("supply_items")
-    .select("id, name, category_id, unit_id, low_stock_threshold, is_active, supply_categories ( name ), supply_units ( name )")
+    .select("id, name, category_id, unit_id, low_stock_threshold, is_active, photo_path, supply_categories ( name ), supply_units ( name )")
     .order("name");
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as ItemRow[];
-  const stock = await loadStock(db(), rows.map((row) => row.id));
+  const [stock, photoUrls] = await Promise.all([loadStock(db(), rows.map((row) => row.id)), signedSupplyPhotoUrls(rows.map((row) => row.photo_path))]);
   const items = rows
     .map((row) => {
       const balance = stock.get(row.id)?.balance ?? 0;
@@ -168,6 +172,7 @@ export async function listItems(supabase: SupabaseClient, options: { filter?: "l
         isLow: balance <= row.low_stock_threshold,
         status: classifyStock(balance, row.low_stock_threshold),
         hasHistory: (stock.get(row.id)?.movementCount ?? 0) > 0,
+        photoUrl: row.photo_path ? photoUrls.get(row.photo_path) ?? null : null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "th"));
@@ -232,8 +237,29 @@ export async function deleteItem(supabase: SupabaseClient, id: string): Promise<
   ]);
   if (movements.error || lines.error) throw new Error((movements.error ?? lines.error)!.message);
   if (movements.data?.length || lines.data?.length) throw new Error("ลบไม่ได้ เพราะของนี้มีประวัติแล้ว ให้ปิดใช้งานแทน");
+  const { data: row } = await db().from("supply_items").select("photo_path").eq("id", id).maybeSingle();
   const { error } = await db().from("supply_items").delete().eq("id", id);
   if (error) throw new Error(error.message);
+  await removeSupplyPhoto(row?.photo_path);
+}
+
+/**
+ * Replaces (file) or removes (null) the photo of an item. Adding a first photo to a freshly created item
+ * needs only `create`; changing an existing one needs `update`.
+ */
+export async function setItemPhoto(supabase: SupabaseClient, itemId: string, file: File | null, action: "create" | "update" = "update"): Promise<void> {
+  await actorId(supabase, action);
+  const { data: current, error: currentError } = await db().from("supply_items").select("photo_path").eq("id", itemId).maybeSingle();
+  if (currentError) throw new Error(currentError.message);
+  if (!current) throw new Error("ไม่พบรายการของ");
+  if (action === "create" && current.photo_path) throw new Error("รายการนี้มีรูปอยู่แล้ว");
+  const path = file ? await uploadSupplyPhoto(file) : null;
+  const { error } = await db().from("supply_items").update({ photo_path: path }).eq("id", itemId);
+  if (error) {
+    await removeSupplyPhoto(path);
+    throw new Error(error.message);
+  }
+  await removeSupplyPhoto(current.photo_path);
 }
 
 // ---- Stock ----

@@ -40,6 +40,14 @@ export function EditItemDialog({ item, categories, units, open, onOpenChange }: 
             <Label htmlFor={`edit-threshold-${item.id}`}>เกณฑ์ใกล้หมด</Label>
             <Input id={`edit-threshold-${item.id}`} name="lowStockThreshold" type="number" min={0} step={1} defaultValue={item.lowStockThreshold} />
           </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`edit-photo-${item.id}`}>{item.photoUrl ? "เปลี่ยนรูป" : "เพิ่มรูป"}</Label>
+            {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimizable */}
+            {item.photoUrl && <img src={item.photoUrl} alt={item.name} className="h-24 w-24 rounded-md border object-cover" />}
+            <Input id={`edit-photo-${item.id}`} name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
+            <p className="text-xs text-muted-foreground">JPG, PNG หรือ WEBP ไม่เกิน 5 MB</p>
+            {item.photoUrl && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="removePhoto" /> ลบรูปเดิม (ถ้าไม่ได้เลือกรูปใหม่)</label>}
+          </div>
           <Button type="submit" disabled={pending} className="self-start">{pending ? "กำลังบันทึก..." : "บันทึก"}</Button>
         </>}
       </ActionForm>

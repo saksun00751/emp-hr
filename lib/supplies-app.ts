@@ -1,4 +1,5 @@
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
+import { signedSupplyPhotoUrls } from "./supply-photos";
 import { callSupplyRpc } from "./supply-db";
 import { SupplyError } from "./supply-errors";
 import { parseClientRequestId, parseLines, parseReason, toRpcLines, UUID_RE } from "./supply-input";
@@ -12,7 +13,7 @@ import { loadBalances, loadLines, one, type LegacySupplyItem, type SupplyRequest
 
 export type AppSupplyStatus = "pending" | "approved" | "rejected" | "cancelled";
 
-export interface AppSupplyItem { id: string; name: string; unit: string; inStock: number }
+export interface AppSupplyItem { id: string; name: string; unit: string; inStock: number; photoUrl: string | null }
 export interface AppSupplyCategory { id: string; name: string; items: AppSupplyItem[] }
 
 export interface AppSupplyRequest {
@@ -34,17 +35,17 @@ export async function getSupplyCatalog(): Promise<AppSupplyCategory[]> {
   const admin = createServiceRoleSupabaseClient();
   const [categories, items] = await Promise.all([
     admin.from("supply_categories").select("id, name").eq("is_active", true),
-    admin.from("supply_items").select("id, name, category_id, supply_units ( name )").eq("is_active", true),
+    admin.from("supply_items").select("id, name, category_id, photo_path, supply_units ( name )").eq("is_active", true),
   ]);
   if (categories.error) throw new Error(categories.error.message);
   if (items.error) throw new Error(items.error.message);
   const rows = (items.data ?? []) as unknown as {
-    id: string; name: string; category_id: string; supply_units: { name: string } | { name: string }[] | null;
+    id: string; name: string; category_id: string; photo_path: string | null; supply_units: { name: string } | { name: string }[] | null;
   }[];
-  const balances = await loadBalances(admin, rows.map((row) => row.id));
+  const [balances, photoUrls] = await Promise.all([loadBalances(admin, rows.map((row) => row.id)), signedSupplyPhotoUrls(rows.map((row) => row.photo_path))]);
   const byCategory = new Map<string, AppSupplyItem[]>();
   for (const row of rows) {
-    const item = { id: row.id, name: row.name, unit: one(row.supply_units)?.name ?? "", inStock: balances.get(row.id) ?? 0 };
+    const item = { id: row.id, name: row.name, unit: one(row.supply_units)?.name ?? "", inStock: balances.get(row.id) ?? 0, photoUrl: row.photo_path ? photoUrls.get(row.photo_path) ?? null : null };
     byCategory.set(row.category_id, [...(byCategory.get(row.category_id) ?? []), item]);
   }
   return ((categories.data ?? []) as unknown as { id: string; name: string }[])

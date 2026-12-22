@@ -47,9 +47,15 @@ export function StockList({ items, categories, units, canReceive, canUpdate, can
       <div className="space-y-2">{visible.map((item) => {
         const canDeleteItem = canDelete && !item.hasHistory;
         return <article key={item.id} className="admin-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div>
+          <div className="flex items-center gap-3">
+            {item.photoUrl
+              // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimizable
+              ? <img src={item.photoUrl} alt="" className="h-12 w-12 shrink-0 rounded-md border object-cover" />
+              : <div className="h-12 w-12 shrink-0 rounded-md border bg-muted" aria-hidden />}
+            <div>
             <p className="font-semibold">{item.name} {!item.isActive && <Badge variant="outline">ปิดใช้งาน</Badge>}</p>
             <p className="text-xs text-muted-foreground">{item.categoryName} · เกณฑ์ใกล้หมด {item.lowStockThreshold} {item.unitName}</p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-lg font-semibold">{item.balance} <span className="text-sm font-normal text-muted-foreground">{item.unitName}</span></span>

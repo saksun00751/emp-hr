@@ -51,6 +51,11 @@ export function AddItemDialog({ categories, units, label = "เพิ่มข�
               <Input id="add-opening" name="openingQty" type="number" min={0} step={1} defaultValue={0} />
             </div>
           </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="add-photo">รูปของ (ไม่บังคับ)</Label>
+            <Input id="add-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
+            <p className="text-xs text-muted-foreground">JPG, PNG หรือ WEBP ไม่เกิน 5 MB</p>
+          </div>
           <p className="text-xs text-muted-foreground">จำนวนตั้งต้นจะบันทึกเป็นรายการรับเข้า “ยอดตั้งต้น” ในประวัติ</p>
           <Button type="submit" disabled={pending} className="self-start">{pending ? "กำลังบันทึก..." : "เพิ่มของ"}</Button>
         </>}

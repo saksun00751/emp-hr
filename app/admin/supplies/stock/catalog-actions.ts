@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import {
-  createItemWithOpening, createLookup, deleteItem, deleteLookup, renameLookup, setItemActive, setLookupActive, updateItem,
+  createItemWithOpening, createLookup, deleteItem, deleteLookup, renameLookup, setItemActive, setItemPhoto, setLookupActive, updateItem,
   type LookupTable,
 } from "@/lib/supply-catalog";
 import type { SupplyActionState } from "../actions";
@@ -20,6 +20,12 @@ async function run(work: (supabase: Awaited<ReturnType<typeof createServerAction
   } catch (error) {
     return { error: error instanceof Error ? error.message : fallback };
   }
+}
+
+/** The chosen photo, or null when the file input was left empty. */
+function formFile(form: FormData): File | null {
+  const value = form.get("photo");
+  return value instanceof File && value.size > 0 ? value : null;
 }
 
 function lookupTable(form: FormData): LookupTable {
@@ -58,7 +64,7 @@ export async function createItemAction(_p: SupplyActionState, form: FormData): P
   return run(async (supabase) => {
     const category = form.get("categoryId")?.toString() ?? "";
     const unit = form.get("unitId")?.toString() ?? "";
-    await createItemWithOpening(supabase, {
+    const id = await createItemWithOpening(supabase, {
       name: form.get("name")?.toString() ?? "",
       categoryId: category === NEW ? null : category,
       newCategoryName: category === NEW ? (form.get("newCategoryName")?.toString() ?? "") : null,
@@ -67,6 +73,12 @@ export async function createItemAction(_p: SupplyActionState, form: FormData): P
       lowStockThreshold: form.get("lowStockThreshold")?.toString() ?? "",
       openingQty: form.get("openingQty")?.toString() ?? "",
     });
+    const photo = formFile(form);
+    if (photo) {
+      // The item already exists; a bad photo must not make the admin resubmit (and duplicate) the form.
+      try { await setItemPhoto(supabase, id, photo, "create"); }
+      catch (error) { return `เพิ่มของแล้ว แต่อัปโหลดรูปไม่สำเร็จ: ${error instanceof Error ? error.message : "ลองใหม่จากเมนูแก้ไข"}`; }
+    }
     return "เพิ่มของแล้ว";
   }, "เพิ่มของไม่สำเร็จ");
 }
@@ -79,6 +91,9 @@ export async function updateItemAction(_p: SupplyActionState, form: FormData): P
       unitId: form.get("unitId")?.toString() ?? "",
       lowStockThreshold: form.get("lowStockThreshold")?.toString() ?? "",
     });
+    const photo = formFile(form);
+    if (photo) await setItemPhoto(supabase, form.get("id")?.toString() ?? "", photo);
+    else if (form.get("removePhoto") === "on") await setItemPhoto(supabase, form.get("id")?.toString() ?? "", null);
     return "แก้ไขรายการของแล้ว";
   }, "บันทึกไม่สำเร็จ");
 }

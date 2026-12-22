@@ -14,9 +14,11 @@ import {
   listMovements,
   receiveStock,
   setItemActive,
+  setItemPhoto,
   setLookupActive,
   updateItem,
 } from "@/lib/supply-catalog";
+import { getSupplyCatalog } from "@/lib/supplies-app";
 import { adminIssueSupply, decideSupply, listAllSupplies } from "@/lib/supplies";
 import { cancelMySupply, listMySupplies, submitSupply } from "@/lib/supplies-app";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
@@ -355,5 +357,51 @@ describe("supply menu redesign services", () => {
     expect(summary.low).toBeGreaterThanOrEqual(1);
     expect(summary.out).toBeGreaterThanOrEqual(1);
     expect(summary.pending).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("supply item photos", () => {
+  const png = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "a.png", { type: "image/png" });
+  const photoOf = async (itemId: string) => (await listItems(await ownerClient())).find((i) => i.id === itemId)?.photoUrl ?? null;
+
+  it("attaches, replaces and removes a photo, serving it by signed URL in admin and Employee App catalogs", async () => {
+    const owner = await ownerClient();
+    const { itemId } = await seedItem({ stock: 3 });
+    expect(await photoOf(itemId)).toBeNull();
+
+    await setItemPhoto(owner, itemId, png());
+    const first = await photoOf(itemId);
+    expect(first).toMatch(/^https?:\/\/.+supply-photos/);
+    expect((await fetch(first!)).status).toBe(200);
+
+    const catalogItem = (await getSupplyCatalog()).flatMap((c) => c.items).find((i) => i.id === itemId);
+    expect(catalogItem?.photoUrl).toBeTruthy();
+
+    await setItemPhoto(owner, itemId, png());
+    const second = await photoOf(itemId);
+    expect(second).not.toBe(first);
+
+    await setItemPhoto(owner, itemId, null);
+    expect(await photoOf(itemId)).toBeNull();
+  });
+
+  it("rejects non-images and files over 5 MB without touching the item", async () => {
+    const owner = await ownerClient();
+    const { itemId } = await seedItem();
+    await expect(setItemPhoto(owner, itemId, new File(["x"], "a.pdf", { type: "application/pdf" }))).rejects.toThrow("JPG, PNG");
+    await expect(setItemPhoto(owner, itemId, new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.png", { type: "image/png" }))).rejects.toThrow("5 MB");
+    await expect(setItemPhoto(owner, itemId, new File([], "empty.png", { type: "image/png" }))).rejects.toThrow("5 MB");
+    expect(await photoOf(itemId)).toBeNull();
+  });
+
+  it("lets create add a first photo but needs update to change it", async () => {
+    const owner = await ownerClient();
+    const { itemId } = await seedItem();
+    const creator = await adminClient(["read", "create"]);
+    await setItemPhoto(creator, itemId, png(), "create");
+    await expect(setItemPhoto(creator, itemId, png(), "create")).rejects.toThrow("มีรูปอยู่แล้ว");
+    await expect(setItemPhoto(creator, itemId, null)).rejects.toBeInstanceOf(PermissionDeniedError);
+    expect(await photoOf(itemId)).toBeTruthy();
+    await setItemPhoto(owner, itemId, null);
   });
 });
