@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LookupTable, SupplyLookup } from "@/lib/supply-catalog";
 import { ActionForm } from "../action-form";
-import { deleteLookupAction, saveLookupAction, toggleLookupAction } from "./actions";
+import { deleteLookupAction, saveLookupAction, toggleLookupAction } from "./catalog-actions";
 
 export function LookupSection({ title, table, rows, canCreate, canUpdate, canDelete }: {
   title: string; table: LookupTable; rows: SupplyLookup[]; canCreate: boolean; canUpdate: boolean; canDelete: boolean;

@@ -3,7 +3,6 @@ import Link from "next/link";
 const TABS = [
   { href: "/admin/supplies", label: "ใบเบิก" },
   { href: "/admin/supplies/stock", label: "คลัง" },
-  { href: "/admin/supplies/settings", label: "ตั้งค่า" },
 ];
 
 export function SuppliesNav({ current }: { current: string }) {

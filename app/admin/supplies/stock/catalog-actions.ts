@@ -3,18 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import {
-  createItem, createLookup, deleteItem, deleteLookup, renameLookup, setItemActive, setLookupActive, updateItem,
+  createItemWithOpening, createLookup, deleteItem, deleteLookup, renameLookup, setItemActive, setLookupActive, updateItem,
   type LookupTable,
 } from "@/lib/supply-catalog";
 import type { SupplyActionState } from "../actions";
 
 const TABLES: readonly string[] = ["supply_categories", "supply_units"];
+const NEW = "__new__";
 
 async function run(work: (supabase: Awaited<ReturnType<typeof createServerActionSupabaseClient>>) => Promise<string>, fallback: string): Promise<SupplyActionState> {
   try {
     const notice = await work(await createServerActionSupabaseClient());
-    revalidatePath("/admin/supplies/settings");
     revalidatePath("/admin/supplies/stock");
+    revalidatePath("/admin/supplies");
     return { notice };
   } catch (error) {
     return { error: error instanceof Error ? error.message : fallback };
@@ -52,18 +53,33 @@ export async function deleteLookupAction(_p: SupplyActionState, form: FormData):
   }, "ลบไม่สำเร็จ");
 }
 
-export async function saveItemAction(_p: SupplyActionState, form: FormData): Promise<SupplyActionState> {
+/** The add-item form: category/unit are either an existing id or the sentinel "__new__" plus a typed name. */
+export async function createItemAction(_p: SupplyActionState, form: FormData): Promise<SupplyActionState> {
   return run(async (supabase) => {
-    const input = {
+    const category = form.get("categoryId")?.toString() ?? "";
+    const unit = form.get("unitId")?.toString() ?? "";
+    await createItemWithOpening(supabase, {
+      name: form.get("name")?.toString() ?? "",
+      categoryId: category === NEW ? null : category,
+      newCategoryName: category === NEW ? (form.get("newCategoryName")?.toString() ?? "") : null,
+      unitId: unit === NEW ? null : unit,
+      newUnitName: unit === NEW ? (form.get("newUnitName")?.toString() ?? "") : null,
+      lowStockThreshold: form.get("lowStockThreshold")?.toString() ?? "",
+      openingQty: form.get("openingQty")?.toString() ?? "",
+    });
+    return "เพิ่มของแล้ว";
+  }, "เพิ่มของไม่สำเร็จ");
+}
+
+export async function updateItemAction(_p: SupplyActionState, form: FormData): Promise<SupplyActionState> {
+  return run(async (supabase) => {
+    await updateItem(supabase, form.get("id")?.toString() ?? "", {
       name: form.get("name")?.toString() ?? "",
       categoryId: form.get("categoryId")?.toString() ?? "",
       unitId: form.get("unitId")?.toString() ?? "",
       lowStockThreshold: form.get("lowStockThreshold")?.toString() ?? "",
-    };
-    const id = form.get("id")?.toString() ?? "";
-    if (id) { await updateItem(supabase, id, input); return "แก้ไขรายการของแล้ว"; }
-    await createItem(supabase, input);
-    return "เพิ่มรายการของแล้ว ไปรับของเข้าที่แท็บคลัง";
+    });
+    return "แก้ไขรายการของแล้ว";
   }, "บันทึกไม่สำเร็จ");
 }
 
