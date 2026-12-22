@@ -157,6 +157,15 @@ describe("clockOut", () => {
     expect(closed.clockOutAt).toEqual(expect.any(String));
   });
 
+  it("rejects with previous_day_open when the open record started on an earlier day", async () => {
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
+    const opened = await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
+    await createServiceRoleSupabaseClient().from("attendance_records").update({ work_date: "2020-01-01" }).eq("id", opened.id);
+
+    await expect(clockOut(personId, BANGKOK_OFFICE, null, worksiteId)).rejects.toMatchObject({ code: "previous_day_open" });
+    await expect(clockIn(personId, BANGKOK_OFFICE, null, worksiteId)).rejects.toMatchObject({ code: "previous_day_open" });
+  });
+
   it("rejects with not_clocked_in when there is no open record", async () => {
     const { personId, worksiteId } = await seedEmployeeWithWorksite();
 
