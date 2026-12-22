@@ -3,7 +3,8 @@ import { PermissionDeniedError, requirePermission, type Action } from "./permiss
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { callSupplyRpc } from "./supply-db";
 import { SupplyError } from "./supply-errors";
-import { loadBalances, one } from "./supply-lines";
+import { loadStock, one } from "./supply-lines";
+import { classifyStock, type StockStatus } from "./supply-view";
 
 export { PermissionDeniedError };
 
@@ -123,8 +124,11 @@ export interface AdminSupplyItem {
   lowStockThreshold: number;
   isActive: boolean;
   balance: number;
-  /** balance <= threshold (a threshold of 0 flags only an empty shelf). */
+  /** balance <= threshold (a threshold of 0 flags only an empty shelf). Kept for existing callers. */
   isLow: boolean;
+  status: StockStatus;
+  /** True once the item has any stock movement; such items can only be deactivated. */
+  hasHistory: boolean;
 }
 
 interface ItemRow {
@@ -138,7 +142,8 @@ interface ItemRow {
   supply_units: { name: string } | { name: string }[] | null;
 }
 
-export async function listItems(supabase: SupabaseClient): Promise<AdminSupplyItem[]> {
+/** `filter` keeps only active items that are low / out of stock. */
+export async function listItems(supabase: SupabaseClient, options: { filter?: "low" | "out" } = {}): Promise<AdminSupplyItem[]> {
   await actorId(supabase, "read");
   const { data, error } = await db()
     .from("supply_items")
@@ -146,10 +151,10 @@ export async function listItems(supabase: SupabaseClient): Promise<AdminSupplyIt
     .order("name");
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as ItemRow[];
-  const balances = await loadBalances(db(), rows.map((row) => row.id));
-  return rows
+  const stock = await loadStock(db(), rows.map((row) => row.id));
+  const items = rows
     .map((row) => {
-      const balance = balances.get(row.id) ?? 0;
+      const balance = stock.get(row.id)?.balance ?? 0;
       return {
         id: row.id,
         name: row.name,
@@ -161,9 +166,12 @@ export async function listItems(supabase: SupabaseClient): Promise<AdminSupplyIt
         isActive: row.is_active,
         balance,
         isLow: balance <= row.low_stock_threshold,
+        status: classifyStock(balance, row.low_stock_threshold),
+        hasHistory: (stock.get(row.id)?.movementCount ?? 0) > 0,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "th"));
+  return options.filter ? items.filter((item) => item.isActive && item.status === options.filter) : items;
 }
 
 /** Throws unless each given id exists and is active; a null id is skipped (unchanged on update). */
@@ -283,4 +291,61 @@ export async function listMovements(supabase: SupabaseClient, itemId: string): P
     createdByName: row.created_by ? (names.get(row.created_by) ?? null) : null,
     createdAt: row.created_at,
   }));
+}
+
+export interface SupplySummary {
+  pending: number;
+  low: number;
+  out: number;
+}
+
+/** Numbers for the summary strip: pending requests, and low / out-of-stock active items. */
+export async function getSupplySummary(supabase: SupabaseClient): Promise<SupplySummary> {
+  await actorId(supabase, "read");
+  const [pending, items] = await Promise.all([
+    db().from("supply_requests").select("id", { count: "exact" }).eq("status", "pending").limit(1),
+    listItems(supabase),
+  ]);
+  if (pending.error) throw new Error(pending.error.message);
+  const active = items.filter((item) => item.isActive);
+  return {
+    pending: pending.count ?? 0,
+    low: active.filter((item) => item.status === "low").length,
+    out: active.filter((item) => item.status === "out").length,
+  };
+}
+
+export interface CreateItemInput {
+  name: string;
+  categoryId?: string | null;
+  newCategoryName?: string | null;
+  unitId?: string | null;
+  newUnitName?: string | null;
+  lowStockThreshold: number | string;
+  openingQty: number | string;
+}
+
+/**
+ * Creates an item (and its category/unit by name when new) with an optional opening receipt in one
+ * database transaction. Exactly one of id / new name is required for the category and for the unit.
+ */
+export async function createItemWithOpening(supabase: SupabaseClient, input: CreateItemInput): Promise<string> {
+  const actor = await actorId(supabase, "create");
+  const blankToZero = (value: number | string) => (typeof value === "string" && value.trim() === "" ? 0 : value);
+  const categoryName = input.newCategoryName?.trim() ? normalizeName(input.newCategoryName, "ประเภท", 100) : null;
+  const unitName = input.newUnitName?.trim() ? normalizeName(input.newUnitName, "หน่วยนับ", 100) : null;
+  const categoryId = input.categoryId || null;
+  const unitId = input.unitId || null;
+  if (!categoryId === !categoryName) throw new SupplyError("invalid_request", "กรุณาเลือกประเภท หรือพิมพ์ชื่อประเภทใหม่");
+  if (!unitId === !unitName) throw new SupplyError("invalid_request", "กรุณาเลือกหน่วยนับ หรือพิมพ์ชื่อหน่วยใหม่");
+  return callSupplyRpc<string>("supply_create_item", {
+    p_actor: actor,
+    p_name: normalizeName(input.name, "ของ", 150),
+    p_category_id: categoryId,
+    p_category_name: categoryName,
+    p_unit_id: unitId,
+    p_unit_name: unitName,
+    p_threshold: parseWhole(blankToZero(input.lowStockThreshold), "เกณฑ์ใกล้หมด", 0, 1_000_000),
+    p_opening_qty: parseWhole(blankToZero(input.openingQty), "จำนวนตั้งต้น", 0, 1_000_000),
+  });
 }

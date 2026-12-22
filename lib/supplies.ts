@@ -6,6 +6,7 @@ import { callSupplyRpc } from "./supply-db";
 import { SupplyError } from "./supply-errors";
 import { parseLines, parseReason, toRpcLines, UUID_RE, type SupplyLineInput } from "./supply-input";
 import { loadBalances, loadLines, type LegacySupplyItem, type SupplyRequestLine } from "./supply-lines";
+import { isOldestFirst } from "./supply-view";
 
 export { PermissionDeniedError };
 
@@ -59,7 +60,7 @@ function toRequest(row: SupplyRow, personName: string, lines: AdminSupplyLine[])
 
 export async function listAllSupplies(supabase: SupabaseClient, status: SupplyStatus | null = "pending"): Promise<AdminSupplyRequest[]> {
   await requirePermission(supabase, "supplies", "read");
-  let query = supabase.from("supply_requests").select(COLUMNS).order("created_at", { ascending: false }).limit(500);
+  let query = supabase.from("supply_requests").select(COLUMNS).order("created_at", { ascending: isOldestFirst(status) }).limit(500);
   if (status) query = query.eq("status", status);
   const { data, error } = await query;
   if (error) throw new Error(error.message);

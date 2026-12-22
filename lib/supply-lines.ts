@@ -74,3 +74,21 @@ export async function loadBalances(db: SupabaseClient, itemIds: string[]): Promi
   }
   return balances;
 }
+
+export interface ItemStock {
+  balance: number;
+  movementCount: number;
+}
+
+/** Balance and ledger size per item id (the supply_item_stock view). Needs a service-role client. */
+export async function loadStock(db: SupabaseClient, itemIds: string[]): Promise<Map<string, ItemStock>> {
+  const stock = new Map<string, ItemStock>();
+  for (const ids of chunk(itemIds)) {
+    const { data, error } = await db.from("supply_item_stock").select("item_id, balance, movement_count").in("item_id", ids);
+    if (error) throw new Error(error.message);
+    for (const row of (data ?? []) as unknown as { item_id: string; balance: number; movement_count: number }[]) {
+      stock.set(row.item_id, { balance: row.balance, movementCount: row.movement_count });
+    }
+  }
+  return stock;
+}

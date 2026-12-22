@@ -6,7 +6,9 @@ import {
   createItem,
   createLookup,
   deleteItem,
+  createItemWithOpening,
   deleteLookup,
+  getSupplySummary,
   listItems,
   listLookup,
   listMovements,
@@ -280,5 +282,78 @@ describe("admin issue", () => {
     const updater = await adminClient(["read", "update"]);
     await adminIssueSupply(updater, personId, [{ itemId, qty: 1 }], "x");
     expect(await stockOf(itemId)).toBe(0);
+  });
+});
+
+describe("supply menu redesign services", () => {
+  it("creates category, unit, item and an opening receipt in one step", async () => {
+    const owner = await ownerClient();
+    const categoryName = unique("เครื่องเขียน");
+    const unitName = unique("กล่อง");
+    const id = await createItemWithOpening(owner, { name: unique("ปากกา"), newCategoryName: categoryName, newUnitName: unitName, lowStockThreshold: 2, openingQty: 10 });
+    const item = (await listItems(owner)).find((i) => i.id === id);
+    expect(item).toMatchObject({ balance: 10, categoryName, unitName, lowStockThreshold: 2, status: "ok", hasHistory: true });
+    const movements = await listMovements(owner, id);
+    expect(movements).toHaveLength(1);
+    expect(movements[0]).toMatchObject({ kind: "receipt", qty: 10, note: "ยอดตั้งต้น" });
+  });
+
+  it("writes no movement for a zero opening quantity and reuses a category by name, ignoring case", async () => {
+    const owner = await ownerClient();
+    const existing = await createLookup(owner, "supply_categories", unique("หมวดซ้ำ-abc"));
+    const unit = await createLookup(owner, "supply_units", unique("หน่วย"));
+    const id = await createItemWithOpening(owner, { name: unique("ของ"), newCategoryName: existing.name.toUpperCase(), unitId: unit.id, lowStockThreshold: "", openingQty: "" });
+    const item = (await listItems(owner)).find((i) => i.id === id);
+    expect(item).toMatchObject({ categoryId: existing.id, balance: 0, hasHistory: false, status: "out" });
+    expect(await listMovements(owner, id)).toHaveLength(0);
+  });
+
+  it("refuses an inactive category and leaves nothing behind on a duplicate item name", async () => {
+    const owner = await ownerClient();
+    const inactive = await createLookup(owner, "supply_categories", unique("ปิดอยู่"));
+    await setLookupActive(owner, "supply_categories", inactive.id, false);
+    await expect(createItemWithOpening(owner, { name: unique("x"), newCategoryName: inactive.name, newUnitName: unique("u"), lowStockThreshold: 0, openingQty: 0 })).rejects.toThrow("ปิดใช้งาน");
+
+    const name = unique("ซ้ำ");
+    const unit = await createLookup(owner, "supply_units", unique("หน่วย"));
+    await createItemWithOpening(owner, { name, newCategoryName: unique("หมวด"), unitId: unit.id, lowStockThreshold: 0, openingQty: 0 });
+    const orphan = unique("หมวดกำพร้า");
+    await expect(createItemWithOpening(owner, { name, newCategoryName: orphan, unitId: unit.id, lowStockThreshold: 0, openingQty: 0 })).rejects.toThrow("มีของชื่อนี้อยู่แล้ว");
+    expect((await listLookup(owner, "supply_categories")).some((c) => c.name === orphan)).toBe(false);
+  });
+
+  it("requires exactly one of id or name, and the create grant", async () => {
+    const owner = await ownerClient();
+    const { categoryId, unitId } = await seedItem();
+    await expect(createItemWithOpening(owner, { name: unique("x"), categoryId, newCategoryName: "ใหม่", unitId, lowStockThreshold: 0, openingQty: 0 })).rejects.toBeInstanceOf(SupplyError);
+    await expect(createItemWithOpening(owner, { name: unique("x"), unitId, lowStockThreshold: 0, openingQty: 0 })).rejects.toBeInstanceOf(SupplyError);
+    const updateOnly = await adminClient(["read", "update"]);
+    await expect(createItemWithOpening(updateOnly, { name: unique("x"), categoryId, unitId, lowStockThreshold: 0, openingQty: 0 })).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it("classifies items, filters by status and summarises low/out among active items", async () => {
+    const owner = await ownerClient();
+    const out = await seedItem({ stock: 0, threshold: 0 });
+    const low = await seedItem({ stock: 2, threshold: 5 });
+    const ok = await seedItem({ stock: 9, threshold: 5 });
+    const inactiveOut = await seedItem({ stock: 0, active: false });
+    const all = await listItems(owner);
+    const statusOf = (id: string) => all.find((i) => i.id === id)?.status;
+    expect([statusOf(out.itemId), statusOf(low.itemId), statusOf(ok.itemId)]).toEqual(["out", "low", "ok"]);
+    expect(all.find((i) => i.id === low.itemId)?.hasHistory).toBe(true);
+    expect(all.find((i) => i.id === out.itemId)?.hasHistory).toBe(false);
+
+    const lows = (await listItems(owner, { filter: "low" })).map((i) => i.id);
+    expect(lows).toContain(low.itemId);
+    expect(lows).not.toContain(ok.itemId);
+    expect(lows).not.toContain(out.itemId);
+    const outs = (await listItems(owner, { filter: "out" })).map((i) => i.id);
+    expect(outs).toContain(out.itemId);
+    expect(outs).not.toContain(inactiveOut.itemId);
+
+    const summary = await getSupplySummary(owner);
+    expect(summary.low).toBeGreaterThanOrEqual(1);
+    expect(summary.out).toBeGreaterThanOrEqual(1);
+    expect(summary.pending).toBeGreaterThanOrEqual(0);
   });
 });
