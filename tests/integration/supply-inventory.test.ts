@@ -13,6 +13,7 @@ import {
   receiveStock,
   setItemActive,
   setLookupActive,
+  updateItem,
 } from "@/lib/supply-catalog";
 import { adminIssueSupply, decideSupply, listAllSupplies } from "@/lib/supplies";
 import { cancelMySupply, listMySupplies, submitSupply } from "@/lib/supplies-app";
@@ -83,6 +84,17 @@ describe("supply catalog", () => {
     const unit = await createLookup(owner, "supply_units", unique("ชิ้น"));
     await setLookupActive(owner, "supply_categories", category.id, false);
     await expect(createItem(owner, { name: unique("x"), categoryId: category.id, unitId: unit.id, lowStockThreshold: 0 })).rejects.toThrow();
+  });
+
+  it("lets an item keep a category or unit that was deactivated later, but not move to one", async () => {
+    const owner = await ownerClient();
+    const { itemId, categoryId, unitId } = await seedItem();
+    await setLookupActive(owner, "supply_categories", categoryId, false);
+    await updateItem(owner, itemId, { name: unique("เปลี่ยนชื่อ"), categoryId, unitId, lowStockThreshold: 3 });
+    expect((await listItems(owner)).find((i) => i.id === itemId)?.lowStockThreshold).toBe(3);
+    const other = await createLookup(owner, "supply_categories", unique("ใหม่"));
+    await setLookupActive(owner, "supply_categories", other.id, false);
+    await expect(updateItem(owner, itemId, { name: unique("x"), categoryId: other.id, unitId, lowStockThreshold: 3 })).rejects.toThrow("ปิดใช้งาน");
   });
 
   it("refuses to delete lookups and items that are in use", async () => {
@@ -256,14 +268,17 @@ describe("admin issue", () => {
     expect(count).toBe(0);
   });
 
-  it("creates nothing when stock is short, and needs the create grant", async () => {
+  it("creates nothing when stock is short, and needs the update grant", async () => {
     const owner = await ownerClient();
     const { personId } = await seedPerson();
     const { itemId } = await seedItem({ stock: 1 });
     await expect(adminIssueSupply(owner, personId, [{ itemId, qty: 3 }], "x")).rejects.toMatchObject({ code: "insufficient_stock" });
     expect(await stockOf(itemId)).toBe(1);
     expect(await listMySupplies(personId)).toHaveLength(0);
-    const updateOnly = await adminClient(["read", "update"]);
-    await expect(adminIssueSupply(updateOnly, personId, [{ itemId, qty: 1 }], "x")).rejects.toBeInstanceOf(PermissionDeniedError);
+    const createOnly = await adminClient(["read", "create"]);
+    await expect(adminIssueSupply(createOnly, personId, [{ itemId, qty: 1 }], "x")).rejects.toBeInstanceOf(PermissionDeniedError);
+    const updater = await adminClient(["read", "update"]);
+    await adminIssueSupply(updater, personId, [{ itemId, qty: 1 }], "x");
+    expect(await stockOf(itemId)).toBe(0);
   });
 });

@@ -166,13 +166,14 @@ export async function listItems(supabase: SupabaseClient): Promise<AdminSupplyIt
     .sort((a, b) => a.name.localeCompare(b.name, "th"));
 }
 
-async function assertActiveLookups(categoryId: string, unitId: string) {
+/** Throws unless each given id exists and is active; a null id is skipped (unchanged on update). */
+async function assertActiveLookups(categoryId: string | null, unitId: string | null) {
   const [category, unit] = await Promise.all([
-    db().from("supply_categories").select("is_active").eq("id", categoryId).maybeSingle(),
-    db().from("supply_units").select("is_active").eq("id", unitId).maybeSingle(),
+    categoryId ? db().from("supply_categories").select("is_active").eq("id", categoryId).maybeSingle() : null,
+    unitId ? db().from("supply_units").select("is_active").eq("id", unitId).maybeSingle() : null,
   ]);
-  if (!category.data?.is_active) throw new Error("ประเภทที่เลือกถูกปิดใช้งานหรือไม่พบ");
-  if (!unit.data?.is_active) throw new Error("หน่วยนับที่เลือกถูกปิดใช้งานหรือไม่พบ");
+  if (category && !category.data?.is_active) throw new Error("ประเภทที่เลือกถูกปิดใช้งานหรือไม่พบ");
+  if (unit && !unit.data?.is_active) throw new Error("หน่วยนับที่เลือกถูกปิดใช้งานหรือไม่พบ");
 }
 
 function itemFields(input: SupplyItemInput) {
@@ -197,7 +198,14 @@ export async function createItem(supabase: SupabaseClient, input: SupplyItemInpu
 export async function updateItem(supabase: SupabaseClient, id: string, input: SupplyItemInput): Promise<void> {
   await actorId(supabase, "update");
   const fields = itemFields(input);
-  await assertActiveLookups(fields.category_id, fields.unit_id);
+  // An item may keep a category/unit that was deactivated later; only a newly chosen one must be active.
+  const { data: current, error: currentError } = await db().from("supply_items").select("category_id, unit_id").eq("id", id).maybeSingle();
+  if (currentError) throw new Error(currentError.message);
+  if (!current) throw new Error("ไม่พบรายการของ");
+  await assertActiveLookups(
+    fields.category_id === current.category_id ? null : fields.category_id,
+    fields.unit_id === current.unit_id ? null : fields.unit_id,
+  );
   const { error } = await db().from("supply_items").update(fields).eq("id", id);
   if (error) throw duplicate(error, "ของ");
 }

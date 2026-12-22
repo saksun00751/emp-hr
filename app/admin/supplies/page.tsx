@@ -20,7 +20,7 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
   if (!profile) redirect("/login");
   const grants = profile.role === "owner" ? [] : await getOwnGrants(supabase);
   const canDecide = canPerform(profile, "supplies", "update", grants);
-  const canIssue = canPerform(profile, "supplies", "create", grants);
+  const canIssue = canDecide;
 
   let requests, counts;
   try {

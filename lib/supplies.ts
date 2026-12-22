@@ -99,6 +99,15 @@ export async function countSuppliesByStatus(supabase: SupabaseClient): Promise<R
   return counts;
 }
 
+/** The database change is already committed when this runs, so a failed notification must never surface as a failed action. */
+async function notifyBestEffort(personId: string, buildMessage: () => Promise<string>): Promise<void> {
+  try {
+    void notifyPerson(personId, await buildMessage());
+  } catch (error) {
+    console.error("supply notification skipped", error);
+  }
+}
+
 async function describeRequest(id: string, decision: SupplyDecision): Promise<string> {
   const admin = createServiceRoleSupabaseClient();
   const lines = (await loadLines(admin, [id])).get(id) ?? [];
@@ -136,29 +145,28 @@ export async function decideSupply(
     p_lines: decision === "approved" && lines ? toRpcLines(lines) : null,
     p_note: decisionNote || null,
   });
-  const items = await describeRequest(id, decision);
-  void notifyPerson(result.person_id, `คำขอเบิกของ #${result.request_no} ${decision === "approved" ? "ได้รับการอนุมัติแล้ว" : "ไม่ได้รับการอนุมัติ"}\n${items}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`);
+  await notifyBestEffort(result.person_id, async () =>
+    `คำขอเบิกของ #${result.request_no} ${decision === "approved" ? "ได้รับการอนุมัติแล้ว" : "ไม่ได้รับการอนุมัติ"}\n${await describeRequest(id, decision)}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`);
 }
 
 /** Back office issues stock to an Employee: an already-approved request, deducted at once. Returns the request id. */
 export async function adminIssueSupply(supabase: SupabaseClient, personId: string, lines: SupplyLineInput[], reason: string): Promise<string> {
-  const profile = await requirePermission(supabase, "supplies", "create");
-  if (!profile) throw new PermissionDeniedError("supplies", "create");
+  const profile = await requirePermission(supabase, "supplies", "update");
+  if (!profile) throw new PermissionDeniedError("supplies", "update");
   if (!UUID_RE.test(personId)) throw new SupplyError("person_not_found", "ไม่พบพนักงาน");
   const checked = parseLines(lines.map((l) => ({ item_id: l.itemId, qty: l.qty })));
   const id = await callSupplyRpc<string>("supply_admin_issue", {
     p_actor: profile.id, p_person: personId, p_lines: toRpcLines(checked), p_reason: parseReason(reason),
   });
-  const items = await describeRequest(id, "approved");
-  void notifyPerson(personId, `ผู้ดูแลระบบเบิกของให้คุณแล้ว\n${items}`);
+  await notifyBestEffort(personId, async () => `ผู้ดูแลระบบเบิกของให้คุณแล้ว\n${await describeRequest(id, "approved")}`);
   return id;
 }
 
 export interface SupplyPerson { id: string; name: string }
 
-/** Employees to pick from when issuing on someone's behalf. Needs supplies:create. */
+/** Employees to pick from when issuing on someone's behalf. Needs supplies:update. */
 export async function listIssuePeople(supabase: SupabaseClient): Promise<SupplyPerson[]> {
-  await requirePermission(supabase, "supplies", "create");
+  await requirePermission(supabase, "supplies", "update");
   const { data, error } = await createServiceRoleSupabaseClient()
     .from("people").select("id, first_name, last_name").order("first_name").limit(2000);
   if (error) throw new Error(error.message);
