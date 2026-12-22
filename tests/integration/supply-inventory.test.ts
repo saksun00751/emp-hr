@@ -14,8 +14,11 @@ import {
   setItemActive,
   setLookupActive,
 } from "@/lib/supply-catalog";
+import { adminIssueSupply, decideSupply, listAllSupplies } from "@/lib/supplies";
+import { cancelMySupply, listMySupplies, submitSupply } from "@/lib/supplies-app";
+import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 import { SupplyError } from "@/lib/supply-errors";
-import { adminClient, ownerClient, seedItem, stockOf, unique } from "./supply-helpers";
+import { adminClient, ownerClient, seedItem, seedPerson, stockOf, unique } from "./supply-helpers";
 
 describe("supply stock ledger", () => {
   it("balance equals receipts minus issues plus adjustments", async () => {
@@ -94,3 +97,173 @@ describe("supply catalog", () => {
   });
 });
 
+
+const one = (itemId: string, qty: number) => [{ item_id: itemId, qty }];
+const submit = (personId: string, lines: unknown, extra: Partial<{ reason: string; clientRequestId: string | null }> = {}) =>
+  submitSupply(personId, { lines, reason: extra.reason ?? "ใช้ในแผนก", clientRequestId: extra.clientRequestId ?? null });
+
+describe("supply requests", () => {
+  it("submitting reserves nothing; approving deducts stock", async () => {
+    const owner = await ownerClient();
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 10 });
+    const request = await submit(personId, one(itemId, 4));
+    expect(request.status).toBe("pending");
+    expect(await stockOf(itemId)).toBe(10);
+
+    await decideSupply(owner, request.id, "approved", null);
+    expect(await stockOf(itemId)).toBe(6);
+    const [mine] = await listMySupplies(personId);
+    expect(mine).toMatchObject({ status: "approved", lines: [{ qtyRequested: 4, qtyApproved: 4 }] });
+  });
+
+  it("blocks approval when stock ran out, leaving the request pending", async () => {
+    const owner = await ownerClient();
+    const a = await seedPerson();
+    const b = await seedPerson();
+    const { itemId } = await seedItem({ stock: 5 });
+    const first = await submit(a.personId, one(itemId, 4));
+    const second = await submit(b.personId, one(itemId, 4));
+    await decideSupply(owner, first.id, "approved", null);
+    await expect(decideSupply(owner, second.id, "approved", null)).rejects.toMatchObject({ code: "insufficient_stock" });
+    expect(await stockOf(itemId)).toBe(1);
+    expect((await listMySupplies(b.personId))[0].status).toBe("pending");
+  });
+
+  it("never oversells when two approvals race", async () => {
+    const owner = await ownerClient();
+    const a = await seedPerson();
+    const b = await seedPerson();
+    const { itemId } = await seedItem({ stock: 5 });
+    const first = await submit(a.personId, one(itemId, 4));
+    const second = await submit(b.personId, one(itemId, 4));
+    const results = await Promise.allSettled([
+      decideSupply(owner, first.id, "approved", null),
+      decideSupply(owner, second.id, "approved", null),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await stockOf(itemId)).toBe(1);
+  });
+
+  it("allows approving fewer than requested but never more", async () => {
+    const owner = await ownerClient();
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 10 });
+    const tooMany = await submit(personId, one(itemId, 4));
+    await expect(decideSupply(owner, tooMany.id, "approved", null, [{ itemId, qty: 5 }])).rejects.toMatchObject({ code: "invalid_request" });
+    expect(await stockOf(itemId)).toBe(10);
+    await decideSupply(owner, tooMany.id, "approved", null, [{ itemId, qty: 2 }]);
+    expect(await stockOf(itemId)).toBe(8);
+    expect((await listMySupplies(personId))[0].lines[0]).toMatchObject({ qtyRequested: 4, qtyApproved: 2 });
+  });
+
+  it("rejecting needs a note and leaves stock alone", async () => {
+    const owner = await ownerClient();
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 3 });
+    const request = await submit(personId, one(itemId, 1));
+    await expect(decideSupply(owner, request.id, "rejected", "  ")).rejects.toThrow();
+    await decideSupply(owner, request.id, "rejected", "ไม่จำเป็น");
+    expect(await stockOf(itemId)).toBe(3);
+    expect((await listMySupplies(personId))[0]).toMatchObject({ status: "rejected", decisionNote: "ไม่จำเป็น" });
+  });
+
+  it("validates submissions", async () => {
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 2 });
+    const inactive = await seedItem({ stock: 5, active: false });
+    await expect(submit(personId, one(itemId, 3))).rejects.toMatchObject({ code: "insufficient_stock" });
+    await expect(submit(personId, one(inactive.itemId, 1))).rejects.toMatchObject({ code: "item_unavailable" });
+    await expect(submit(personId, [...one(itemId, 1), ...one(itemId, 1)])).rejects.toMatchObject({ code: "invalid_request" });
+    await expect(submit(personId, one(itemId, 0))).rejects.toMatchObject({ code: "invalid_request" });
+    await expect(submit(personId, one(itemId, 1), { reason: " " })).rejects.toMatchObject({ code: "invalid_request" });
+    expect(await listMySupplies(personId)).toHaveLength(0);
+  });
+
+  it("returns the original request when the client request id repeats", async () => {
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 5 });
+    const clientRequestId = crypto.randomUUID();
+    const first = await submit(personId, one(itemId, 1), { clientRequestId });
+    const again = await submit(personId, one(itemId, 1), { clientRequestId });
+    expect(again.id).toBe(first.id);
+    expect(await listMySupplies(personId)).toHaveLength(1);
+  });
+
+  it("lets only the owner cancel, and only while pending", async () => {
+    const owner = await ownerClient();
+    const mine = await seedPerson();
+    const other = await seedPerson();
+    const { itemId } = await seedItem({ stock: 5 });
+    const request = await submit(mine.personId, one(itemId, 1));
+    await expect(cancelMySupply(other.personId, request.id)).rejects.toMatchObject({ code: "not_found" });
+    expect((await cancelMySupply(mine.personId, request.id)).status).toBe("cancelled");
+    await expect(cancelMySupply(mine.personId, request.id)).rejects.toMatchObject({ code: "not_pending" });
+    await expect(decideSupply(owner, request.id, "approved", null)).rejects.toMatchObject({ code: "not_pending" });
+  });
+
+  it("denies deciding without the supplies update grant", async () => {
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 5 });
+    const request = await submit(personId, one(itemId, 1));
+    const readOnly = await adminClient(["read"]);
+    await expect(decideSupply(readOnly, request.id, "approved", null)).rejects.toBeInstanceOf(PermissionDeniedError);
+    expect(await stockOf(itemId)).toBe(5);
+  });
+
+  it("refuses to mark a catalog request approved behind the decide function's back", async () => {
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 5 });
+    const request = await submit(personId, one(itemId, 1));
+    const { error } = await createServiceRoleSupabaseClient().from("supply_requests").update({ status: "approved" }).eq("id", request.id);
+    expect(error?.message).toContain("SUPPLY_USE_DECIDE_FUNCTION");
+    expect(await stockOf(itemId)).toBe(5);
+    expect((await listMySupplies(personId))[0].status).toBe("pending");
+  });
+
+  it("approves a legacy free-text request without moving stock", async () => {
+    const owner = await ownerClient();
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 5 });
+    const db = createServiceRoleSupabaseClient();
+    const { data, error } = await db
+      .from("supply_requests")
+      .insert({ person_id: personId, items: [{ name: "ปากกา", quantity: 2, unit: "ด้าม" }], reason: "เดิม" })
+      .select("id")
+      .single();
+    if (error || !data) throw error;
+    await decideSupply(owner, data.id, "approved", null);
+    expect(await stockOf(itemId)).toBe(5);
+    const listed = (await listAllSupplies(owner, "approved")).find((r) => r.id === data.id);
+    expect(listed).toMatchObject({ status: "approved", lines: [], items: [{ name: "ปากกา", quantity: 2, unit: "ด้าม" }] });
+  });
+});
+
+describe("admin issue", () => {
+  it("creates an approved request, deducts at once and queues no Telegram approval", async () => {
+    const owner = await ownerClient();
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 6 });
+    const id = await adminIssueSupply(owner, personId, [{ itemId, qty: 2 }], "ให้ใช้งานด่วน");
+    expect(await stockOf(itemId)).toBe(4);
+    const listed = (await listAllSupplies(owner, "approved")).find((r) => r.id === id);
+    expect(listed).toMatchObject({ recordedVia: "admin", status: "approved", lines: [{ qtyRequested: 2, qtyApproved: 2 }] });
+    const { count } = await createServiceRoleSupabaseClient()
+      .from("telegram_approval_outbox")
+      .select("id", { count: "exact", head: true })
+      .eq("request_kind", "supply")
+      .eq("request_id", id);
+    expect(count).toBe(0);
+  });
+
+  it("creates nothing when stock is short, and needs the create grant", async () => {
+    const owner = await ownerClient();
+    const { personId } = await seedPerson();
+    const { itemId } = await seedItem({ stock: 1 });
+    await expect(adminIssueSupply(owner, personId, [{ itemId, qty: 3 }], "x")).rejects.toMatchObject({ code: "insufficient_stock" });
+    expect(await stockOf(itemId)).toBe(1);
+    expect(await listMySupplies(personId)).toHaveLength(0);
+    const updateOnly = await adminClient(["read", "update"]);
+    await expect(adminIssueSupply(updateOnly, personId, [{ itemId, qty: 1 }], "x")).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});
