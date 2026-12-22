@@ -43,4 +43,16 @@ describe.skipIf(!process.env.RUN_RESET_TESTS)("data reset", () => {
     const anon = await createServerSupabaseClient().rpc("reset_data", { p_target: "supplies", p_dry_run: true });
     expect(anon.error).not.toBeNull();
   });
+
+  it("the supplies target clears the catalog and ledger; the employees target keeps the catalog", async () => {
+    const supplies = await previewReset(owner, "supplies");
+    for (const table of ["supply_requests", "supply_request_lines", "supply_movements", "supply_items", "supply_units", "supply_categories"]) {
+      expect(supplies, table).toHaveProperty(table);
+    }
+    const employees = await previewReset(owner, "employees");
+    expect(employees).toHaveProperty("supply_requests");
+    expect(employees).toHaveProperty("supply_movements");
+    expect(employees).not.toHaveProperty("supply_items");
+    expect(employees).not.toHaveProperty("supply_categories");
+  });
 });

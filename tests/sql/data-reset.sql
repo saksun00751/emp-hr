@@ -56,6 +56,19 @@ insert into repair_requests (person_id, repair_type_id, item_name, description, 
   ('00000000-0000-4000-8000-000000000020', '00000000-0000-4000-8000-000000000060', 'car', 'd', 1, '00000000-0000-4000-8000-000000000033', array['reset/repair-car.jpg']),
   ('00000000-0000-4000-8000-000000000020', '00000000-0000-4000-8000-000000000060', 'tool', 'd', 1, null, array['reset/repair-tool.jpg']);
 insert into supply_requests (person_id, items, reason) values ('00000000-0000-4000-8000-000000000020', '[{"name":"x","qty":1}]', 'r');
+insert into supply_categories (id, name) values ('00000000-0000-4000-8000-000000000080', 'reset-supply-cat');
+insert into supply_units (id, name) values ('00000000-0000-4000-8000-000000000081', 'reset-supply-unit');
+insert into supply_items (id, name, category_id, unit_id) values
+  ('00000000-0000-4000-8000-000000000082', 'reset-supply-item', '00000000-0000-4000-8000-000000000080', '00000000-0000-4000-8000-000000000081');
+insert into supply_movements (item_id, kind, qty) values ('00000000-0000-4000-8000-000000000082', 'receipt', 10);
+with r as (
+  insert into supply_requests (person_id, reason, status) values ('00000000-0000-4000-8000-000000000020', 'r2', 'approved') returning id
+), l as (
+  insert into supply_request_lines (request_id, item_id, qty_requested, qty_approved)
+  select id, '00000000-0000-4000-8000-000000000082', 2, 2 from r returning request_id
+)
+insert into supply_movements (item_id, kind, qty, request_id)
+select '00000000-0000-4000-8000-000000000082', 'issue', -2, request_id from l;
 insert into expense_categories (id, name) values ('00000000-0000-4000-8000-000000000070', 'reset-cat');
 insert into expense_claims (person_id, category_id, amount, description, photo_paths) values
   ('00000000-0000-4000-8000-000000000020', '00000000-0000-4000-8000-000000000070', 1, 'd', array['reset/exp.jpg']);
@@ -65,7 +78,7 @@ insert into telegram_approval_audit (action, outcome, detail_code, request_kind,
   ('approve', 'success', 'reset-leave', 'leave', (select id from leave_requests where attachment_path = 'reset/leave.pdf')),
   ('approve', 'success', 'reset-expense', 'expense', (select id from expense_claims where category_id = '00000000-0000-4000-8000-000000000070')),
   ('approve', 'success', 'reset-repair', 'repair', (select id from repair_requests where item_name = 'car' and repair_type_id = '00000000-0000-4000-8000-000000000060')),
-  ('approve', 'success', 'reset-supply', 'supply', (select id from supply_requests where person_id = '00000000-0000-4000-8000-000000000020'));
+  ('approve', 'success', 'reset-supply', 'supply', (select id from supply_requests where person_id = '00000000-0000-4000-8000-000000000020' and items is not null));
 insert into telegram_approval_audit (action, outcome, detail_code, profile_id) values ('ignored', 'ignored', 'reset-admin', '00000000-0000-4000-8000-000000000002');
 
 -- ---------- expectations ----------
@@ -74,7 +87,8 @@ insert into groups values
   ('attendance','attendance_records'), ('attendance','attendance_correction_requests'),
   ('leave','leave_requests'), ('leave','leave_balances'),
   ('fuel','fuel_issues'), ('fuel','fuel_transfers'), ('fuel','fuel_receipts'), ('fuel','fuel_audit_log'),
-  ('repairs','repair_requests'), ('supplies','supply_requests'), ('expenses','expense_claims'),
+  ('repairs','repair_requests'), ('supplies','supply_requests'), ('supplies','supply_request_lines'), ('supplies','supply_movements'),
+  ('supply_catalog','supply_items'), ('supply_catalog','supply_units'), ('supply_catalog','supply_categories'), ('expenses','expense_claims'),
   ('payslips','payslips'), ('password','password_reset_requests'),
   ('people','people'), ('people','employments'), ('people','emergency_contacts'), ('people','employee_app_sessions'),
   ('people','line_links'), ('people','line_login_codes'),
@@ -91,7 +105,7 @@ insert into groups values
 create temp table targets(target text, gs text[]);
 insert into targets values
   ('attendance', '{attendance}'), ('password_resets', '{password}'), ('leave', '{leave}'), ('payslips', '{payslips}'),
-  ('fuel_records', '{fuel}'), ('repairs', '{repairs}'), ('supplies', '{supplies}'), ('expenses', '{expenses}'),
+  ('fuel_records', '{fuel}'), ('repairs', '{repairs}'), ('supplies', '{supplies,supply_catalog}'), ('expenses', '{expenses}'),
   ('employees', '{people,attendance,password,leave,payslips,fuel,repairs,supplies,expenses}'),
   ('departments', '{departments}'), ('worksites', '{worksites,attendance}'), ('vehicles', '{vehicles,fuel}'),
   ('leave_setup', '{leave_setup,leave}'), ('repair_types', '{repair_types,repairs}'),
