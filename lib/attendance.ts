@@ -19,7 +19,6 @@ export type AttendanceErrorCode =
   | "worksite_not_found"
   | "already_clocked_in"
   | "not_clocked_in"
-  | "previous_day_open"
   | "out_of_radius";
 
 export class AttendanceError extends Error {
@@ -36,8 +35,6 @@ const WORKSITE_REQUIRED_ERROR = "กรุณาเลือกไซต์ง�
 const WORKSITE_NOT_FOUND_ERROR = "ไม่พบไซต์งานนี้ หรือไซต์ถูกปิดใช้งานแล้ว กรุณาเลือกใหม่";
 const ALREADY_CLOCKED_IN_ERROR = "คุณเข้างานไว้แล้วและยังไม่ได้เลิกงาน";
 const NOT_CLOCKED_IN_ERROR = "คุณยังไม่ได้เข้างานในวันนี้";
-const PREVIOUS_DAY_OPEN_ERROR =
-  "คุณเข้างานไว้เมื่อวันก่อนและยังไม่ได้เลิกงาน ไม่สามารถลงเวลาข้ามวันได้ กรุณาส่งคำขอแก้ไขเวลาเลิกงาน";
 
 function outOfRadiusMessage(distance: number, radiusMeters: number): string {
   return `คุณอยู่ห่างจากไซต์งาน ${Math.round(distance)} เมตร (รัศมีที่กำหนด ${radiusMeters} เมตร)`;
@@ -149,12 +146,14 @@ function checkRadius(worksite: WorksiteGeofence, coordinates: Coordinates): bool
   return withinRadius;
 }
 
+/** Today's open record. One left open on an earlier day is ignored: a shift belongs to one Bangkok day. */
 async function findOpenRecord(personId: string) {
   const admin = createServiceRoleSupabaseClient();
   const { data, error } = await admin
     .from("attendance_records")
-    .select("id, worksite_id, clock_in_at, work_date")
+    .select("id, worksite_id, clock_in_at")
     .eq("person_id", personId)
+    .eq("work_date", bangkokDate(new Date()))
     .is("clock_out_at", null)
     .maybeSingle();
 
@@ -237,9 +236,6 @@ export async function clockIn(
 
   const openRecord = await findOpenRecord(personId);
   if (openRecord) {
-    if (openRecord.work_date !== bangkokDate(new Date())) {
-      throw new AttendanceError("previous_day_open", PREVIOUS_DAY_OPEN_ERROR);
-    }
     throw new AttendanceError("already_clocked_in", ALREADY_CLOCKED_IN_ERROR);
   }
 
@@ -263,7 +259,7 @@ export async function clockIn(
     .single();
 
   if (error || !data) {
-    // The partial unique index (one open record per person) is the last
+    // The partial unique index (one open record per person per day) is the last
     // line of defense against a race between the findOpenRecord check
     // above and this insert; report it the same way as the pre-check.
     if (error?.code === "23505") {
@@ -291,10 +287,6 @@ export async function clockOut(
   const openRecord = await findOpenRecord(personId);
   if (!openRecord) {
     throw new AttendanceError("not_clocked_in", NOT_CLOCKED_IN_ERROR);
-  }
-  // Shifts may not span days: a Clock Out must fall on the Bangkok-local day of the Clock In.
-  if (openRecord.work_date !== bangkokDate(new Date())) {
-    throw new AttendanceError("previous_day_open", PREVIOUS_DAY_OPEN_ERROR);
   }
 
   const withinRadius = checkRadius(worksite, coordinates);
@@ -328,42 +320,29 @@ export type TodayStatus =
   | { status: "clocked_out"; record: AttendanceRecord };
 
 /**
- * An open record (regardless of which date it started) always wins, so a
- * forgotten Clock Out from a previous day still reports as `clocked_in`
- * (it can only be closed via an attendance correction request). Otherwise falls back to today's (closed) record, if any.
+ * Only today's (Bangkok) records count; an open one wins over a closed one. A record left open on an
+ * earlier day is not today's status — it is closed through an attendance correction request.
  */
 export async function getTodayStatus(personId: string): Promise<TodayStatus> {
   const admin = createServiceRoleSupabaseClient();
 
-  const { data: openRow, error: openError } = await admin
-    .from("attendance_records")
-    .select(ATTENDANCE_RECORD_COLUMNS)
-    .eq("person_id", personId)
-    .is("clock_out_at", null)
-    .maybeSingle();
-
-  if (openError) {
-    throw new Error(openError.message);
-  }
-  if (openRow) {
-    return { status: "clocked_in", record: await toAttendanceRecord(openRow) };
-  }
-
-  const { data: todayRow, error: todayError } = await admin
+  const { data, error } = await admin
     .from("attendance_records")
     .select(ATTENDANCE_RECORD_COLUMNS)
     .eq("person_id", personId)
     .eq("work_date", bangkokDate(new Date()))
+    .order("clock_out_at", { ascending: false, nullsFirst: true })
+    .limit(1)
     .maybeSingle();
 
-  if (todayError) {
-    throw new Error(todayError.message);
+  if (error) {
+    throw new Error(error.message);
   }
-  if (todayRow) {
-    return { status: "clocked_out", record: await toAttendanceRecord(todayRow) };
+  if (!data) {
+    return { status: "not_clocked_in" };
   }
-
-  return { status: "not_clocked_in" };
+  const record = await toAttendanceRecord(data);
+  return { status: record.clockOutAt ? "clocked_out" : "clocked_in", record };
 }
 
 export interface HistoryRange {

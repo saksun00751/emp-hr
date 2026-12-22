@@ -350,6 +350,7 @@ export async function updateAttendanceRecord(
   }
 
   const { error } = await admin.from("attendance_records").update(patch).eq("id", id);
+  if (error?.code === "23505") throw new Error("วันที่เลือกมีบันทึกที่ยังไม่ได้เลิกงานอยู่แล้ว");
   if (error) throw new Error(error.message);
 }
 

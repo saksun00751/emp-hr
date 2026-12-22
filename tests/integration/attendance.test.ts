@@ -157,13 +157,40 @@ describe("clockOut", () => {
     expect(closed.clockOutAt).toEqual(expect.any(String));
   });
 
-  it("rejects with previous_day_open when the open record started on an earlier day", async () => {
+  it("ignores a record left open on an earlier day: no clock-out, and today starts fresh", async () => {
     const { personId, worksiteId } = await seedEmployeeWithWorksite();
-    const opened = await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
-    await createServiceRoleSupabaseClient().from("attendance_records").update({ work_date: "2020-01-01" }).eq("id", opened.id);
+    const old = await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
+    const admin = createServiceRoleSupabaseClient();
+    await admin.from("attendance_records").update({ work_date: "2020-01-01", clock_in_at: "2020-01-01T01:00:00Z" }).eq("id", old.id);
 
-    await expect(clockOut(personId, BANGKOK_OFFICE, null, worksiteId)).rejects.toMatchObject({ code: "previous_day_open" });
-    await expect(clockIn(personId, BANGKOK_OFFICE, null, worksiteId)).rejects.toMatchObject({ code: "previous_day_open" });
+    await expect(getTodayStatus(personId)).resolves.toEqual({ status: "not_clocked_in" });
+    await expect(clockOut(personId, BANGKOK_OFFICE, null, worksiteId)).rejects.toMatchObject({ code: "not_clocked_in" });
+
+    const today = await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
+    const closed = await clockOut(personId, BANGKOK_OFFICE, null, worksiteId);
+    expect(closed.id).toBe(today.id);
+    const { data } = await admin.from("attendance_records").select("clock_out_at").eq("id", old.id).single();
+    expect(data?.clock_out_at).toBeNull();
+  });
+
+  it("still lets a later missed day be approved while an older record is left open", async () => {
+    const { personId, worksiteId } = await seedEmployeeWithWorksite();
+    const old = await clockIn(personId, BANGKOK_OFFICE, null, worksiteId);
+    const admin = createServiceRoleSupabaseClient();
+    await admin.from("attendance_records").update({ work_date: "2020-01-01", clock_in_at: "2020-01-01T01:00:00Z" }).eq("id", old.id);
+    const { data: request, error } = await admin
+      .from("attendance_correction_requests")
+      .insert({ person_id: personId, worksite_id: worksiteId, work_date: "2020-01-03", kind: "clock_in", photo_path: "x", reason: "ทดสอบ", client_request_id: crypto.randomUUID() })
+      .select("id")
+      .single();
+    expect(error).toBeNull();
+
+    const decided = await admin.rpc("decide_attendance_correction", {
+      p_request_id: request!.id, p_decision: "approved", p_decided_by: null, p_note: null,
+      p_clock_in_at: "2020-01-03T01:00:00Z", p_clock_out_at: "2020-01-03T10:00:00Z",
+    });
+
+    expect(decided.error).toBeNull();
   });
 
   it("rejects with not_clocked_in when there is no open record", async () => {
