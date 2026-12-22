@@ -230,7 +230,7 @@ a {
   }
 
   .admin-page-header {
-    @apply flex flex-col gap-4 border-b border-primary/15 pb-6 sm:flex-row sm:items-end sm:justify-between;
+    @apply flex flex-col gap-4 border-b border-primary/15 pb-6 sm:flex-row sm:items-end sm:justify-between sm:[&>:first-child]:mr-auto;
   }
 
   .admin-eyebrow {

@@ -11,6 +11,7 @@ import { AddItemDialog } from "./add-item-dialog";
 import { HistorySheet } from "./history-sheet";
 import { LookupsDialog } from "./lookups-dialog";
 import { StockList } from "./stock-list";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = { title: "คลังเบิกของ" };
 
@@ -59,6 +60,7 @@ export default async function SupplyStockPage({ searchParams }: { searchParams: 
         <LookupsDialog categories={categories} units={units} canCreate={canCreate} canUpdate={canUpdate} canDelete={canDelete} />
         {canCreate && <AddItemDialog categories={categories.filter((c) => c.isActive)} units={units.filter((u) => u.isActive)} />}
       </div>
+      <GuideButton guide="supplyStock" />
     </div>
     <SuppliesNav current="/admin/supplies/stock" />
     <SupplySummaryStrip summary={summary} />

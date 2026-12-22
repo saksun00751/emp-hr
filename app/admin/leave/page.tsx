@@ -6,6 +6,7 @@ import { listPendingRequests, PermissionDeniedError } from "@/lib/leave";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { LeaveRequestRow } from "./leave-request-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "การลางาน",
@@ -58,6 +59,7 @@ export default async function LeavePage() {
             ประเภทการลา
           </Button>
         </div>
+        <GuideButton guide="leave" />
       </div>
 
       {requests.length === 0 ? (

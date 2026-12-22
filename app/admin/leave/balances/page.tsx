@@ -9,6 +9,7 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { BalanceTable } from "./balance-table";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "โควตาพนักงาน",
@@ -75,6 +76,7 @@ export default async function LeaveBalancesPage({
           </NativeSelect>
           <Button type="submit" variant="outline">ดู</Button>
         </form>
+        <GuideButton guide="leaveBalances" />
       </div>
 
       {year >= RULES_FROM_YEAR && withoutRules.length > 0 && (

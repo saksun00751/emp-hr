@@ -6,6 +6,7 @@ import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CreateExpenseCategoryForm } from "./create-category-form";
 import { ExpenseCategoryRow } from "./category-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "หมวดค่าใช้จ่าย",
@@ -52,6 +53,7 @@ export default async function ExpenseCategoriesPage() {
           </p>
         </div>
         {canCreate && <CreateExpenseCategoryForm />}
+        <GuideButton guide="expenseCategories" />
       </div>
 
       {types.length === 0 ? (

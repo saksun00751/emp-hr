@@ -6,6 +6,7 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CompanySettingsForm } from "./company-settings-form";
 import { SiteLogo } from "@/components/site-logo";
 import { getSiteThemePreset } from "@/lib/site-theme";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "ตั้งค่าเว็บไซต์",
@@ -69,6 +70,7 @@ export default async function CompanySettingsPage() {
           </p>
         </div>
         {canUpdate && <CompanySettingsForm settings={settings} />}
+        <GuideButton guide="settings" />
       </div>
 
       <div className="admin-panel">

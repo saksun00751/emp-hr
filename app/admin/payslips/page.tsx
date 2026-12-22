@@ -5,6 +5,7 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { PermissionDeniedError, listForPeriod } from "@/lib/payslips";
 import { normalizePayPeriod } from "@/lib/payslip-send";
 import { PayslipManager } from "./payslip-manager";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = { title: "สลิปเงินเดือน" };
 
@@ -53,6 +54,7 @@ export default async function PayslipsPage({ searchParams }: { searchParams: Pro
             เลือกเดือน ลากไฟล์สลิปมาวาง แล้วกดส่งให้พนักงานทาง LINE
           </p>
         </div>
+        <GuideButton guide="payslips" />
       </div>
       <PayslipManager key={month} month={month} rows={rows} canEdit={canEdit} />
     </div>

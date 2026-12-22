@@ -1,6 +1,7 @@
 import { listDepots, listKeeperCandidates } from "@/lib/fuel/depots";
 import { fuelPageContext, NoAccess } from "../page-context";
 import { DepotKeepersCard } from "./depot-keepers-card";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = { title: "ผู้จัดการคลังน้ำมัน" };
 
@@ -22,6 +23,7 @@ export default async function FuelKeepersPage() {
           <h1 className="text-3xl font-semibold tracking-tight">ผู้จัดการคลังน้ำมัน</h1>
           <p className="text-sm text-muted-foreground">เลือกพนักงานเข้าไปอยู่ในแต่ละคลัง พนักงานเหล่านี้จะเห็นเมนูจัดการคลังในแอป</p>
         </div>
+        <GuideButton guide="fuelKeepers" />
       </div>
 
       {depots.length === 0 ? (

@@ -6,6 +6,7 @@ import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CreateLeaveTypeForm } from "./create-leave-type-form";
 import { LeaveTypeRow } from "./leave-type-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "ประเภทการลา",
@@ -55,6 +56,7 @@ export default async function LeaveTypesPage() {
           </p>
         </div>
         {canCreate && <CreateLeaveTypeForm />}
+        <GuideButton guide="leaveTypes" />
       </div>
 
       {types.length === 0 ? (

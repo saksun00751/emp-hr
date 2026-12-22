@@ -9,6 +9,7 @@ import { IssueDialog } from "./issue-dialog";
 import { SuppliesNav } from "./supplies-nav";
 import { SupplySummaryStrip } from "./supply-summary";
 import { SupplyRow } from "./supply-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = { title: "เบิกของ" };
 
@@ -45,6 +46,7 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
         <p className="text-sm text-muted-foreground">กด “อนุมัติ” เพื่ออนุมัติตามที่ขอและตัดสต็อกทันที หรือ “แก้จำนวน” เพื่อลดจำนวนก่อนอนุมัติ</p>
       </div>
       {canIssue && <IssueDialog people={issuePeople} items={issueItems.map((item) => ({ id: item.id, name: item.name, unitName: item.unitName, balance: item.balance }))} />}
+      <GuideButton guide="supplies" />
     </div>
     <SuppliesNav current="/admin/supplies" />
     <SupplySummaryStrip summary={summary} />

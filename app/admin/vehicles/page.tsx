@@ -10,6 +10,7 @@ import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CreateVehicleForm } from "./create-vehicle-form";
 import { VehicleRow } from "./vehicle-row";
+import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
   title: "รถบริษัท",
@@ -92,6 +93,7 @@ export default async function VehiclesPage() {
           </Button>
           {canCreate && <CreateVehicleForm catalogs={catalogs} />}
         </div>
+        <GuideButton guide="vehicles" />
       </div>
 
       {vehicles.length === 0 ? (
