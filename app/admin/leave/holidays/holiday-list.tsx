@@ -1,12 +1,19 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
-import { Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import type { Holiday } from "@/lib/holidays";
-import { addHolidayAction, removeHolidayAction, type HolidayActionState } from "./actions";
+import type { AdminHoliday } from "@/lib/holidays";
+import {
+  addHolidayAction,
+  importHolidaysAction,
+  removeHolidayAction,
+  setHolidayActiveAction,
+  type HolidayActionState,
+} from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 
 const initialState: HolidayActionState = {};
 
@@ -15,11 +22,23 @@ const formatDate = (date: string) =>
     new Date(`${date}T00:00:00Z`)
   );
 
-export function HolidayList({ holidays, canUpdate }: { holidays: Holiday[]; canUpdate: boolean }) {
+export function HolidayList({ year, holidays, canUpdate }: { year: number; holidays: AdminHoliday[]; canUpdate: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [addState, addAction, adding] = useActionState(addHolidayAction, initialState);
   const [removeState, removeAction, removing] = useActionState(removeHolidayAction, initialState);
 
+  const [toggleState, toggleAction, toggling] = useActionState(setHolidayActiveAction, initialState);
+  const [importState, importAction, importing] = useActionState(importHolidaysAction, initialState);
+  const activeCount = holidays.filter((holiday) => holiday.isActive).length;
+
+  useEffect(() => {
+    if (toggleState.notice) toast.success(toggleState.notice);
+    else if (toggleState.error) toast.error(toggleState.error);
+  }, [toggleState]);
+  useEffect(() => {
+    if (importState.notice) toast.success(importState.notice);
+    else if (importState.error) toast.error(importState.error);
+  }, [importState]);
   useEffect(() => {
     if (addState.notice) {
       toast.success(addState.notice);
@@ -33,6 +52,23 @@ export function HolidayList({ holidays, canUpdate }: { holidays: Holiday[]; canU
 
   return (
     <section className="admin-panel flex flex-col gap-4 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-medium">เปิดเป็นวันหยุด {activeCount} จาก {holidays.length} วัน</p>
+          <p className="text-xs text-muted-foreground">
+            เฉพาะวันที่เปิดจะไม่หักโควตาลาและแสดงในแอป บางวันมีทั้งวันจริงและวันชดเชย ตรวจก่อนเปิดทั้งสองวัน
+          </p>
+        </div>
+        {canUpdate && (
+          <form action={importAction}>
+            <input type="hidden" name="year" value={year} />
+            <Button type="submit" variant="outline" disabled={importing}>
+              <Download />
+              {importing ? "กำลังดึง..." : `ดึงวันหยุดปี ${year}`}
+            </Button>
+          </form>
+        )}
+      </div>
       {canUpdate && (
         <form
           ref={formRef}
@@ -61,10 +97,24 @@ export function HolidayList({ holidays, canUpdate }: { holidays: Holiday[]; canU
       ) : (
         <ul className="divide-y">
           {holidays.map((holiday) => (
-            <li key={holiday.date} className="flex items-center justify-between gap-3 py-2">
-              <div>
+            <li key={holiday.date} className="flex items-center gap-3 py-2">
+              <Switch
+                checked={holiday.isActive}
+                disabled={!canUpdate || toggling}
+                aria-label={`หยุด ${holiday.name}`}
+                onCheckedChange={(checked) => {
+                  const formData = new FormData();
+                  formData.set("date", holiday.date);
+                  formData.set("isActive", String(checked));
+                  startTransition(() => toggleAction(formData));
+                }}
+              />
+              <div className={`min-w-0 flex-1 ${holiday.isActive ? "" : "text-muted-foreground"}`}>
                 <p className="font-medium">{holiday.name}</p>
-                <p className="text-xs text-muted-foreground">{formatDate(holiday.date)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {formatDate(holiday.date)}
+                  {holiday.isActive ? "" : " · ปิดอยู่"}
+                </p>
               </div>
               {canUpdate && (
                 <form
