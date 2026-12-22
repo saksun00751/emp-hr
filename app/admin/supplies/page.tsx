@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
-import { PermissionDeniedError, SUPPLY_STATUSES, SUPPLY_STATUS_LABELS, countSuppliesByStatus, listAllSupplies, type SupplyStatus } from "@/lib/supplies";
+import { PermissionDeniedError, SUPPLY_STATUSES, SUPPLY_STATUS_LABELS, countSuppliesByStatus, listAllSupplies, listIssuePeople, type SupplyStatus } from "@/lib/supplies";
+import { listItems } from "@/lib/supply-catalog";
+import { IssueDialog } from "./issue-dialog";
+import { SuppliesNav } from "./supplies-nav";
 import { SupplyRow } from "./supply-row";
 
 export const metadata = { title: "เบิกของ" };
@@ -17,6 +20,7 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
   if (!profile) redirect("/login");
   const grants = profile.role === "owner" ? [] : await getOwnGrants(supabase);
   const canDecide = canPerform(profile, "supplies", "update", grants);
+  const canIssue = canPerform(profile, "supplies", "create", grants);
 
   let requests, counts;
   try {
@@ -27,6 +31,8 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
     }
     throw error;
   }
+  const issueItems = canIssue ? (await listItems(supabase)).filter((item) => item.isActive) : [];
+  const issuePeople = canIssue ? await listIssuePeople(supabase) : [];
 
   const chip = (active: boolean) => `rounded-full border px-3 py-1 text-sm transition ${active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`;
   const total = SUPPLY_STATUSES.reduce((sum, key) => sum + counts[key], 0);
@@ -37,7 +43,9 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
         <h1 className="text-3xl font-semibold tracking-tight">เบิกของ</h1>
         <p className="text-sm text-muted-foreground">ตรวจรายการและเหตุผลก่อนอนุมัติหรือปฏิเสธ พนักงานจะเห็นผลในแอป</p>
       </div>
+      {canIssue && <IssueDialog people={issuePeople} items={issueItems.map((item) => ({ id: item.id, name: item.name, unitName: item.unitName, balance: item.balance }))} />}
     </div>
+    <SuppliesNav current="/admin/supplies" />
     <div className="flex flex-wrap gap-2" aria-label="กรองตามสถานะ">
       <Link href="/admin/supplies?status=all" className={chip(!status)}>ทั้งหมด ({total})</Link>
       {SUPPLY_STATUSES.map((key) => <Link key={key} href={`/admin/supplies?status=${key}`} className={chip(status === key)}>{SUPPLY_STATUS_LABELS[key]} ({counts[key]})</Link>)}
