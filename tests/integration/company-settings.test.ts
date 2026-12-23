@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   getCompanySettings,
+  getDisabledAppMenus,
+  updateDisabledAppMenus,
   PermissionDeniedError,
   updateCompanySettings,
 } from "@/lib/company-settings";
@@ -297,5 +299,24 @@ describe("getCompanySettings / updateCompanySettings", () => {
       .from("company_settings")
       .select("*");
     expect(selectData ?? []).toHaveLength(0);
+  });
+});
+
+describe("employee app menus", () => {
+  it("stores the switched-off menus and reads them back", async () => {
+    const owner = await seedOwnerSession();
+    try {
+      await updateDisabledAppMenus(owner, ["fuel", "leave"]);
+      expect(await getDisabledAppMenus(owner)).toEqual(["fuel", "leave"]);
+    } finally {
+      await updateDisabledAppMenus(owner, []);
+    }
+  });
+
+  it("denies an Admin without company_settings:update", async () => {
+    const username = uniqueUsername("admin");
+    await seedAdmin(username, "Admin-Password-1");
+    const admin = await signInAs(username, "Admin-Password-1");
+    await expect(updateDisabledAppMenus(admin, ["leave"])).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });

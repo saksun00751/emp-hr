@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { updateCompanySettings, uploadCompanyLogo } from "@/lib/company-settings";
+import { updateCompanySettings, updateDisabledAppMenus, uploadCompanyLogo } from "@/lib/company-settings";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { isSiteThemePreset } from "@/lib/site-theme";
+import { disabledFrom } from "@/lib/app-menus";
 
 /**
  * Ticket 10: the single Server Action behind the /admin/settings edit
@@ -58,5 +59,19 @@ export async function updateCompanySettingsAction(
       error:
         err instanceof Error ? err.message : "ไม่สามารถอัปเดตตั้งค่าเว็บไซต์ได้",
     };
+  }
+}
+
+export async function updateAppMenusAction(
+  _prevState: UpdateCompanySettingsFormState,
+  formData: FormData
+): Promise<UpdateCompanySettingsFormState> {
+  const supabase = await createServerActionSupabaseClient();
+  try {
+    await updateDisabledAppMenus(supabase, disabledFrom(formData.getAll("enabled").map(String)));
+    revalidatePath("/admin/settings");
+    return { success: true };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "ไม่สามารถบันทึกเมนูแอปได้" };
   }
 }

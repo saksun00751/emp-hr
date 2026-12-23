@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth";
-import { getCompanySettings, PermissionDeniedError } from "@/lib/company-settings";
+import { getCompanySettings, getDisabledAppMenus, PermissionDeniedError } from "@/lib/company-settings";
 import { canPerform, getOwnGrants } from "@/lib/permissions";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { CompanySettingsForm } from "./company-settings-form";
 import { SiteLogo } from "@/components/site-logo";
 import { getSiteThemePreset } from "@/lib/site-theme";
+import { AppMenusForm } from "./app-menus-form";
 import { GuideButton } from "@/app/admin/_components/guide-button";
 
 export const metadata = {
@@ -59,6 +60,9 @@ export default async function CompanySettingsPage() {
   const grants = await getOwnGrants(supabase);
   const canUpdate = canPerform(profile, "company_settings", "update", grants);
 
+  // null = could not load (e.g. the migration has not run); don't offer a form that would overwrite unknown state.
+  const disabledMenus = await getDisabledAppMenus(supabase).catch(() => null);
+
   return (
     <div className="admin-page">
       <div className="admin-page-header">
@@ -108,6 +112,8 @@ export default async function CompanySettingsPage() {
           )}
         </dl>
       </div>
+
+      <AppMenusForm disabled={disabledMenus} canUpdate={canUpdate} />
     </div>
   );
 }

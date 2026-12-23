@@ -143,6 +143,29 @@ export async function updateCompanySettings(
   return data as CompanySettings;
 }
 
+/**
+ * Switched-off employee app menus. Kept out of `COMPANY_SETTINGS_COLUMNS` so the rest of the settings
+ * page keeps working on a database that has not run the `app_menu_settings` migration yet.
+ */
+export async function getDisabledAppMenus(supabase: SupabaseClient): Promise<string[]> {
+  await requirePermission(supabase, "read");
+  const { data, error } = await supabase.from("company_settings").select("disabled_app_menus").eq("id", 1).single();
+  if (error) throw new Error(error.message);
+  return data.disabled_app_menus as string[];
+}
+
+/** Same authorize-then-service-role write as `updateCompanySettings` (see its comment). */
+export async function updateDisabledAppMenus(supabase: SupabaseClient, disabled: string[]): Promise<void> {
+  await requirePermission(supabase, "update");
+  const { error } = await createServiceRoleSupabaseClient()
+    .from("company_settings")
+    .update({ disabled_app_menus: disabled, updated_at: new Date().toISOString() })
+    .eq("id", 1)
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+}
+
 /** Public, non-sensitive branding used by the root layout and signed-out pages. */
 export async function getPublicSiteSettings(): Promise<
   Pick<CompanySettings, "company_name" | "site_title" | "logo_url" | "theme_preset">
