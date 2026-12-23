@@ -385,7 +385,7 @@ export async function decideExpense(
   const row = data as unknown as ExpenseRow;
   void notifyPerson(
     row.person_id,
-    `${decision === "approved" ? "คำขอเบิกค่าใช้จ่ายของคุณได้รับการอนุมัติแล้ว" : "คำขอเบิกค่าใช้จ่ายของคุณไม่ได้รับการอนุมัติ"}\n#${row.claim_no} · ฿${Number(row.amount).toLocaleString("th-TH")}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`,
+    `${decision === "approved" ? "คำขอเบิกค่าใช้จ่ายของท่านได้รับการอนุมัติแล้ว" : "คำขอเบิกค่าใช้จ่ายของท่านไม่ได้รับการอนุมัติ"}\nเลขที่ ${row.claim_no} · จำนวนเงิน ฿${Number(row.amount).toLocaleString("th-TH")}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`,
   );
   return toAdminClaim(row, await signedExpensePhotoUrls(row.photo_paths));
 }

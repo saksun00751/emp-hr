@@ -37,7 +37,7 @@ describe("buildPayslipMessages", () => {
   it("sends an image payslip as a text line plus an image message", () => {
     const messages = buildPayslipMessages("image", "กันยายน 2569", "https://x.test/a.png");
     expect(messages).toEqual([
-      { type: "text", text: "สลิปเงินเดือนงวด กันยายน 2569" },
+      { type: "text", text: "ใบแจ้งเงินเดือน ประจำงวด กันยายน 2569" },
       { type: "image", originalContentUrl: "https://x.test/a.png", previewImageUrl: "https://x.test/a.png" },
     ]);
   });
@@ -46,11 +46,11 @@ describe("buildPayslipMessages", () => {
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({
       type: "flex",
-      altText: "สลิปเงินเดือนงวด กันยายน 2569",
+      altText: "ใบแจ้งเงินเดือน ประจำงวด กันยายน 2569",
       contents: {
         type: "bubble",
-        body: { contents: [{ text: "สลิปเงินเดือน" }, { text: "งวด กันยายน 2569" }, { text: "ลิงก์ใช้ได้ 7 วัน" }] },
-        footer: { contents: [{ type: "button", action: { type: "uri", label: "เปิดดูสลิป", uri: "https://x.test/a.pdf" } }] },
+        body: { contents: [{ text: "ใบแจ้งเงินเดือน" }, { text: "ประจำงวด กันยายน 2569" }, { text: "ลิงก์มีอายุ 7 วัน" }] },
+        footer: { contents: [{ type: "button", action: { type: "uri", label: "เปิดดูเอกสาร", uri: "https://x.test/a.pdf" } }] },
       },
     });
     expect(JSON.stringify(messages).split("https://").length - 1).toBe(1);

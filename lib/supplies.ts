@@ -147,7 +147,7 @@ export async function decideSupply(
     p_note: decisionNote || null,
   });
   await notifyBestEffort(result.person_id, async () =>
-    `คำขอเบิกของ #${result.request_no} ${decision === "approved" ? "ได้รับการอนุมัติแล้ว" : "ไม่ได้รับการอนุมัติ"}\n${await describeRequest(id, decision)}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`);
+    `คำขอเบิกวัสดุอุปกรณ์ เลขที่ ${result.request_no} ${decision === "approved" ? "ได้รับการอนุมัติแล้ว" : "ไม่ได้รับการอนุมัติ"}\n${await describeRequest(id, decision)}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`);
 }
 
 /** Back office issues stock to an Employee: an already-approved request, deducted at once. Returns the request id. */
@@ -159,7 +159,7 @@ export async function adminIssueSupply(supabase: SupabaseClient, personId: strin
   const id = await callSupplyRpc<string>("supply_admin_issue", {
     p_actor: profile.id, p_person: personId, p_lines: toRpcLines(checked), p_reason: parseReason(reason),
   });
-  await notifyBestEffort(personId, async () => `ผู้ดูแลระบบเบิกของให้คุณแล้ว\n${await describeRequest(id, "approved")}`);
+  await notifyBestEffort(personId, async () => `ผู้ดูแลระบบได้ดำเนินการเบิกวัสดุอุปกรณ์ให้ท่านแล้ว\n${await describeRequest(id, "approved")}`);
   return id;
 }
 

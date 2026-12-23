@@ -87,7 +87,7 @@ export async function completePasswordReset(supabase: SupabaseClient, id: string
     throw new Error(updateError.message);
   }
   // The password itself is never sent over LINE; HR gives it to the employee directly.
-  void notifyPerson(request.person_id, "ฝ่ายบุคคลรีเซ็ตรหัสผ่านแอปของคุณแล้ว กรุณาติดต่อรับรหัสผ่านชั่วคราว แล้วเปลี่ยนรหัสใหม่หลังเข้าสู่ระบบ");
+  void notifyPerson(request.person_id, "ฝ่ายทรัพยากรบุคคลได้รีเซ็ตรหัสผ่านแอปพลิเคชันของท่านแล้ว กรุณาติดต่อขอรับรหัสผ่านชั่วคราว และเปลี่ยนรหัสผ่านใหม่หลังเข้าสู่ระบบ");
 }
 
 export async function rejectPasswordReset(supabase: SupabaseClient, id: string, note: string | null): Promise<void> {

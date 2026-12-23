@@ -217,7 +217,7 @@ export async function decideCorrection(
   void notifyPerson(
     request.person_id as string,
     decision === "approved" && clockOutAt
-      ? `คำขอลงเวลาย้อนหลังวันที่ ${day} ได้รับการอนุมัติแล้ว\n${clockInAt ? `เข้างาน ${clock(clockInAt)} น. · ` : ""}เลิกงาน ${clock(clockOutAt)} น.${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`
-      : `คำขอลงเวลาย้อนหลังวันที่ ${day} ไม่ได้รับการอนุมัติ\nเหตุผล: ${decisionNote}`,
+      ? `คำขอบันทึกเวลาย้อนหลัง วันที่ ${day} ได้รับการอนุมัติแล้ว\n${clockInAt ? `เวลาเข้างาน ${clock(clockInAt)} น. · ` : ""}เวลาออกงาน ${clock(clockOutAt)} น.${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`
+      : `คำขอบันทึกเวลาย้อนหลัง วันที่ ${day} ไม่ได้รับการอนุมัติ\nเหตุผล: ${decisionNote}`,
   );
 }

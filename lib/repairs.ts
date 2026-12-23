@@ -422,7 +422,7 @@ export async function decideRepair(
   const row = data as unknown as RepairRow;
   void notifyPerson(
     row.person_id,
-    `${decision === "approved" ? "คำขอแจ้งซ่อมของคุณได้รับการอนุมัติแล้ว" : "คำขอแจ้งซ่อมของคุณไม่ได้รับการอนุมัติ"}\n${row.item_name}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`,
+    `${decision === "approved" ? "คำขอแจ้งซ่อมของท่านได้รับการอนุมัติแล้ว" : "คำขอแจ้งซ่อมของท่านไม่ได้รับการอนุมัติ"}\n${row.item_name}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`,
   );
   const urls = await signedRepairPhotoUrls(row.photo_paths);
   const person = one(row.people);

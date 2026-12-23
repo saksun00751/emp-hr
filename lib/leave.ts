@@ -388,7 +388,7 @@ export async function decide(
   if (personId) {
     void notifyPerson(
       personId,
-      `${decision === "approved" ? "คำขอลาของคุณได้รับการอนุมัติแล้ว" : "คำขอลาของคุณไม่ได้รับการอนุมัติ"}\n${request.leaveTypeName} ${request.startDate}${request.endDate !== request.startDate ? ` ถึง ${request.endDate}` : ""}${request.dayPart === "full" ? "" : request.dayPart === "am" ? " (ครึ่งเช้า)" : " (ครึ่งบ่าย)"}${note ? `\nหมายเหตุ: ${note}` : ""}`,
+      `${decision === "approved" ? "คำขอลาของท่านได้รับการอนุมัติแล้ว" : "คำขอลาของท่านไม่ได้รับการอนุมัติ"}\n${request.leaveTypeName} ${request.startDate}${request.endDate !== request.startDate ? ` ถึง ${request.endDate}` : ""}${request.dayPart === "full" ? "" : request.dayPart === "am" ? " (ครึ่งเช้า)" : " (ครึ่งบ่าย)"}${note ? `\nหมายเหตุ: ${note}` : ""}`,
     );
   }
   return request;

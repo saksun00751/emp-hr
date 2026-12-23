@@ -33,7 +33,7 @@ export type LineMessage =
 
 /** LINE cannot push PDF files, so a PDF goes as a card with a button to the link; an image goes as a real image message. */
 export function buildPayslipMessages(fileType: PayslipFileType, label: string, url: string): LineMessage[] {
-  const title = `สลิปเงินเดือนงวด ${label}`;
+  const title = `ใบแจ้งเงินเดือน ประจำงวด ${label}`;
   if (fileType === "image") {
     return [
       { type: "text", text: title },
@@ -52,15 +52,15 @@ export function buildPayslipMessages(fileType: PayslipFileType, label: string, u
           layout: "vertical",
           spacing: "sm",
           contents: [
-            { type: "text", text: "สลิปเงินเดือน", weight: "bold", size: "xl" },
-            { type: "text", text: `งวด ${label}`, size: "md", wrap: true },
-            { type: "text", text: `ลิงก์ใช้ได้ ${days} วัน`, size: "sm", color: "#888888" },
+            { type: "text", text: "ใบแจ้งเงินเดือน", weight: "bold", size: "xl" },
+            { type: "text", text: `ประจำงวด ${label}`, size: "md", wrap: true },
+            { type: "text", text: `ลิงก์มีอายุ ${days} วัน`, size: "sm", color: "#888888" },
           ],
         },
         footer: {
           type: "box",
           layout: "vertical",
-          contents: [{ type: "button", style: "primary", color: "#E0520F", action: { type: "uri", label: "เปิดดูสลิป", uri: url } }],
+          contents: [{ type: "button", style: "primary", color: "#E0520F", action: { type: "uri", label: "เปิดดูเอกสาร", uri: url } }],
         },
       },
     },
