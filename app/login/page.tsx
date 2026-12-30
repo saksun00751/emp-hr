@@ -4,18 +4,25 @@ import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { LoginForm } from "./login-form";
 import { getPublicSiteSettings } from "@/lib/company-settings";
 import { SiteLogo } from "@/components/site-logo";
+import { safeNextPath } from "@/lib/telegram-link";
 
 export const metadata = {
   title: "เข้าสู่ระบบ",
 };
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const { next: rawNext } = await searchParams;
+  const next = safeNextPath(typeof rawNext === "string" ? rawNext : null);
   const supabase = await createServerActionSupabaseClient();
   const profile = await getCurrentProfile(supabase);
   const siteSettings = await getPublicSiteSettings();
 
   if (profile) {
-    redirect(requiresPasswordChange(profile) ? "/change-password" : "/admin");
+    redirect(requiresPasswordChange(profile) ? "/change-password" : next ?? "/admin");
   }
 
   return (
@@ -29,7 +36,7 @@ export default async function LoginPage() {
       <div className="flex w-full max-w-sm flex-col gap-7">
         <div className="flex items-center gap-3 lg:hidden"><SiteLogo logoUrl={siteSettings.logo_url} name={siteSettings.company_name} /><span className="font-semibold">{siteSettings.company_name}</span></div>
         <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600 dark:text-blue-400">การเข้าถึงที่ได้รับอนุญาต</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">เข้าสู่ระบบของคุณ</h2><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">กรอกชื่อผู้ใช้และรหัสผ่านของเจ้าของระบบหรือผู้ดูแลระบบ</p></div>
-        <LoginForm />
+        <LoginForm next={next} />
       </div>
       </section>
     </div>

@@ -3,6 +3,8 @@ import { getCurrentProfile } from "@/lib/auth";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 import { ChangePasswordForm } from "./change-password-form";
 import { EditProfileForm } from "./edit-profile-form";
+import { TelegramCard } from "./telegram-card";
+import { telegramLinkStore } from "@/lib/telegram-link";
 
 export const metadata = {
   title: "โปรไฟล์ของฉัน",
@@ -24,6 +26,8 @@ export default async function ProfilePage() {
     redirect("/login");
   }
 
+  // Optional section: the profile must still open if this lookup fails.
+  const telegramLink = await telegramLinkStore().findLink(profile.id).catch(() => null);
   const roleLabel = profile.role === "owner" ? "เจ้าของระบบ" : "ผู้ดูแลระบบ";
 
   return (
@@ -66,6 +70,8 @@ export default async function ProfilePage() {
         <div>
           <ChangePasswordForm />
         </div>
+
+        <TelegramCard telegramUserId={telegramLink?.telegramUserId ?? null} />
       </div>
     </div>
   );

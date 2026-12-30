@@ -9,11 +9,12 @@ import { PasswordInput } from "@/components/password-input";
 
 const initialState: LoginFormState = {};
 
-export function LoginForm() {
+export function LoginForm({ next }: { next: string | null }) {
   const [state, action, pending] = useActionState(loginAction, initialState);
 
   return (
     <form action={action} className="flex w-full max-w-sm flex-col gap-4">
+      {next && <input type="hidden" name="next" value={next} />}
       <div className="flex flex-col gap-1">
         <Label htmlFor="username">
           ชื่อผู้ใช้

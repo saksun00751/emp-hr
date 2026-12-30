@@ -8,6 +8,7 @@ import {
   requiresPasswordChange,
   signInWithUsername,
 } from "@/lib/auth";
+import { safeNextPath } from "@/lib/telegram-link";
 import { createServerActionSupabaseClient } from "@/lib/supabase/action";
 
 export interface LoginFormState {
@@ -56,5 +57,7 @@ export async function loginAction(
   // Ticket 03: an account with `must_change_password = true` (e.g. a
   // freshly created Admin with a temporary password) goes straight to the
   // forced password-change screen instead of the admin panel shell.
-  redirect(requiresPasswordChange(profile) ? "/change-password" : "/admin");
+  redirect(
+    requiresPasswordChange(profile) ? "/change-password" : safeNextPath(formData.get("next")?.toString()) ?? "/admin"
+  );
 }
