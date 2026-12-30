@@ -35,6 +35,7 @@ async function input(
   return {
     depotId: ctx.depotId,
     vehicleId: ctx.vehicleId,
+    litres: null,
     meterBefore: 1000,
     meterAfter: 1040,
     odometer: 20_000,
@@ -253,6 +254,50 @@ describe("parseCreateAppIssueBody", () => {
     expect(() => parseCreateAppIssueBody({ ...valid(), [key]: value })).toThrow(
       expect.objectContaining({ code: "invalid_request", status: 400 })
     );
+  });
+});
+
+describe("typed litres", () => {
+  const typed = { litres: 45.5, meterBefore: null, meterAfter: null, odometer: null };
+
+  it("records the litres without meters or odometer and draws down the depot", async () => {
+    const ctx = await setup(500);
+    const { record } = await createAppIssue(ctx.personId, await input(ctx, typed));
+    expect(record).toMatchObject({ litres: 45.5, meterBefore: null, meterAfter: null, odometer: null });
+    expect(await balance(ctx)).toBe(454.5);
+  });
+
+  it("still needs a photo", async () => {
+    const ctx = await setup(500);
+    await expect(createAppIssue(ctx.personId, await input(ctx, { ...typed, photoPaths: [] }))).rejects.toMatchObject({
+      code: "photo_required",
+    });
+  });
+
+  it("rejects zero litres and litres that disagree with the meters", async () => {
+    const ctx = await setup(500);
+    await expect(createAppIssue(ctx.personId, await input(ctx, { ...typed, litres: 0 }))).rejects.toMatchObject({
+      code: "litres_not_positive",
+    });
+    await expect(createAppIssue(ctx.personId, await input(ctx, { litres: 39 }))).rejects.toMatchObject({
+      code: "litres_mismatch",
+    });
+  });
+
+  it("parses a body with litres only, and rejects one with neither litres nor meters", () => {
+    const body = {
+      depot_id: crypto.randomUUID(),
+      vehicle_id: crypto.randomUUID(),
+      litres: 45,
+      photo_paths: ["x"],
+      client_request_id: crypto.randomUUID(),
+    };
+    expect(parseCreateAppIssueBody(body)).toMatchObject({ litres: 45, meterBefore: null, meterAfter: null });
+    for (const bad of [{ litres: undefined }, { litres: "45" }, { meter_before: 1 }]) {
+      expect(() => parseCreateAppIssueBody({ ...body, ...bad })).toThrow(
+        expect.objectContaining({ code: "invalid_request", status: 400 })
+      );
+    }
   });
 });
 

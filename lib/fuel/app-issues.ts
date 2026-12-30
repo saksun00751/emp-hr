@@ -52,8 +52,10 @@ export interface AppIssueRecord {
 export interface CreateAppIssueInput {
   depotId: string;
   vehicleId: string;
-  meterBefore: number;
-  meterAfter: number;
+  /** Typed by the employee. Null from app builds that send the meters instead. */
+  litres: number | null;
+  meterBefore: number | null;
+  meterAfter: number | null;
   odometer: number | null;
   photoPaths: string[];
   note: string | null;
@@ -62,6 +64,7 @@ export interface CreateAppIssueInput {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_METER = 9_999_999_999;
+const MAX_LITRES = 9_999_999.99;
 const MAX_PHOTOS = 3;
 
 // ---------------------------------------------------------------------------
@@ -239,10 +242,21 @@ export function parseCreateAppIssueBody(body: unknown): CreateAppIssueInput {
   for (const key of ["depot_id", "vehicle_id", "client_request_id"] as const) {
     if (typeof b[key] !== "string" || !UUID_RE.test(b[key])) invalid(`${key} ไม่ถูกต้อง`);
   }
-  for (const key of ["meter_before", "meter_after"] as const) {
+  const [meterBefore, meterAfter] = (["meter_before", "meter_after"] as const).map((key) => {
     const value = b[key];
+    if (value === undefined || value === null) return null;
     if (!isFiniteNumber(value) || value < 0 || value > MAX_METER) invalid(`${key} ไม่ถูกต้อง`);
+    return value;
+  });
+  if ((meterBefore === null) !== (meterAfter === null)) {
+    invalid("ต้องส่ง meter_before และ meter_after พร้อมกัน หรือไม่ส่งเลย");
   }
+  let litres: number | null = null;
+  if (b.litres !== undefined && b.litres !== null) {
+    if (!isFiniteNumber(b.litres) || b.litres > MAX_LITRES) invalid("litres ไม่ถูกต้อง");
+    litres = b.litres;
+  }
+  if (litres === null && meterBefore === null) invalid("litres ไม่ถูกต้อง");
   let odometer: number | null = null;
   if (b.odometer !== undefined && b.odometer !== null) {
     if (!isFiniteNumber(b.odometer) || b.odometer < 0 || b.odometer > MAX_METER) invalid("odometer ไม่ถูกต้อง");
@@ -260,8 +274,9 @@ export function parseCreateAppIssueBody(body: unknown): CreateAppIssueInput {
   return {
     depotId: b.depot_id as string,
     vehicleId: b.vehicle_id as string,
-    meterBefore: b.meter_before as number,
-    meterAfter: b.meter_after as number,
+    litres,
+    meterBefore,
+    meterAfter,
     odometer,
     photoPaths: b.photo_paths as string[],
     note,
@@ -291,12 +306,24 @@ export async function createAppIssue(
     return { record: (await toRecords([existing]))[0], created: false };
   }
 
-  const meterBefore = round2(input.meterBefore);
-  const meterAfter = round2(input.meterAfter);
-  if (!(meterAfter > meterBefore)) {
-    throw new AppFuelError("meter_not_increasing", "มิเตอร์หลังต้องมากกว่ามิเตอร์ก่อนเติม");
+  let litres = input.litres === null ? null : round2(input.litres);
+  if (litres !== null && !(litres > 0)) {
+    throw new AppFuelError("litres_not_positive", "จำนวนลิตรต้องมากกว่า 0");
   }
-  const litres = Math.round(meterAfter * 100 - meterBefore * 100) / 100;
+  let meterBefore: number | null = null;
+  let meterAfter: number | null = null;
+  if (input.meterBefore !== null && input.meterAfter !== null) {
+    meterBefore = round2(input.meterBefore);
+    meterAfter = round2(input.meterAfter);
+    if (!(meterAfter > meterBefore)) {
+      throw new AppFuelError("meter_not_increasing", "มิเตอร์หลังต้องมากกว่ามิเตอร์ก่อนเติม");
+    }
+    const metered = Math.round(meterAfter * 100 - meterBefore * 100) / 100;
+    if (litres !== null && litres !== metered) {
+      throw new AppFuelError("litres_mismatch", "จำนวนลิตรไม่ตรงกับผลต่างของมิเตอร์");
+    }
+    litres = metered;
+  }
 
   const paths = [...new Set(input.photoPaths)];
   if (paths.length === 0) throw new AppFuelError("photo_required", "กรุณาแนบรูปหลักฐานอย่างน้อย 1 รูป");
