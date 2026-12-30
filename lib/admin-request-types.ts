@@ -43,3 +43,30 @@ export function trackPendingChanges(initial: PendingRequestGroup[]) {
   changed(initial);
   return changed;
 }
+
+const OUTCOMES: Record<string, { tone: "success" | "error" | "info"; label: string }> = {
+  approved: { tone: "success", label: "อนุมัติแล้ว" },
+  completed: { tone: "success", label: "ดำเนินการแล้ว" },
+  rejected: { tone: "error", label: "ไม่อนุมัติ" },
+  cancelled: { tone: "info", label: "พนักงานยกเลิก" },
+};
+
+const RECENT_MS = 5 * 60_000;
+
+/**
+ * What to announce for an updated request row, if anything. Only rows this page saw pending, or decided just now,
+ * count: a later edit to an old decision is not news.
+ */
+export function decisionNotice(
+  type: RequestType,
+  row: { status?: unknown; decided_at?: unknown },
+  wasPending: boolean,
+  now: number,
+) {
+  const outcome = OUTCOMES[String(row.status)];
+  if (!outcome) return null;
+  const decidedAt = typeof row.decided_at === "string" ? Date.parse(row.decided_at) : NaN;
+  if (!wasPending && !(now - decidedAt < RECENT_MS)) return null;
+  const { label } = REQUEST_TYPES.find((entry) => entry.type === type)!;
+  return { tone: outcome.tone, title: `${label}: ${outcome.label}` };
+}

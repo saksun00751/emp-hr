@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { toast } from "sonner";
 import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase/env";
-import { REQUEST_TYPES, trackPendingChanges, type PendingRequestGroup, type RequestType } from "@/lib/admin-request-types";
+import { REQUEST_TYPES, decisionNotice, trackPendingChanges, type PendingRequestGroup, type RequestType } from "@/lib/admin-request-types";
 
 /** Catches anything Realtime missed (dropped socket, deleted rows). */
 const POLL_MS = 60_000;
@@ -68,6 +68,9 @@ export function AdminRequestAlerts({ initial, children }: { initial: PendingRequ
     [initial],
   );
   const seed = useRef(initial);
+  // Kept across resubscribes: who each pending request belongs to, and which outcomes were already announced.
+  const names = useRef(new Map<string, string>());
+  const announced = useRef(new Set<string>());
 
   useEffect(() => {
     if (!tables) return;
@@ -88,6 +91,7 @@ export function AdminRequestAlerts({ initial, children }: { initial: PendingRequ
         let newest = known?.newest ?? 0;
         for (const item of group.latest) {
           ids.add(item.id);
+          names.current.set(item.id, item.personName);
           newest = Math.max(newest, Date.parse(item.createdAt));
         }
         seen.current.set(group.type, { ids, newest });
@@ -140,6 +144,17 @@ export function AdminRequestAlerts({ initial, children }: { initial: PendingRequ
       timer = setTimeout(() => void refresh(), DEBOUNCE_MS);
     }
 
+    /** Toasts a request that was just approved, rejected or cancelled, wherever that happened. */
+    function announceDecision(table: string, row: Record<string, unknown>) {
+      const { type } = REQUEST_TYPES.find((entry) => entry.table === table)!;
+      const id = String(row.id);
+      const notice = decisionNotice(type, row, names.current.has(id), Date.now());
+      const key = `${id}:${String(row.status)}`;
+      if (!notice || announced.current.has(key)) return;
+      announced.current.add(key);
+      toast[notice.tone](notice.title, { description: names.current.get(id), duration: 8000 });
+    }
+
     remember(seed.current);
     const pendingChanged = trackPendingChanges(seed.current);
 
@@ -147,7 +162,10 @@ export function AdminRequestAlerts({ initial, children }: { initial: PendingRequ
     const supabase = createBrowserClient(getSupabaseUrl(), getSupabaseAnonKey());
     const channel = supabase.channel("admin-request-alerts");
     for (const table of tables.split(",")) {
-      channel.on("postgres_changes", { event: "*", schema: "public", table }, schedule);
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, (payload) => {
+        if (payload.eventType === "UPDATE") announceDecision(table, payload.new);
+        schedule();
+      });
     }
     void supabase.auth.getSession().then(async ({ data }) => {
       if (stopped || !data.session) return;

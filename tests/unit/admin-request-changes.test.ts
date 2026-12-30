@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { trackPendingChanges, type PendingRequestGroup } from "@/lib/admin-request-types";
+import { decisionNotice, trackPendingChanges, type PendingRequestGroup } from "@/lib/admin-request-types";
 
 const group = (ids: string[], count: number | null = ids.length): PendingRequestGroup => ({
   type: "leave",
@@ -29,5 +29,22 @@ describe("trackPendingChanges", () => {
     const changed = trackPendingChanges([group(["1"])]);
     expect(changed([group([], null)])).toBe(false);
     expect(changed([group(["1"])])).toBe(false);
+  });
+});
+
+describe("decisionNotice", () => {
+  const now = Date.parse("2026-12-30T07:00:00Z");
+  const row = (over: object) => ({ id: "1", status: "approved", decided_at: "2026-12-30T06:59:30Z", ...over });
+
+  it("names each outcome", () => {
+    expect(decisionNotice("leave", row({}), false, now)).toEqual({ tone: "success", title: "คำขอลา: อนุมัติแล้ว" });
+    expect(decisionNotice("repair", row({ status: "rejected" }), false, now)).toEqual({ tone: "error", title: "แจ้งซ่อม: ไม่อนุมัติ" });
+    expect(decisionNotice("supply", row({ status: "cancelled", decided_at: null }), true, now)).toEqual({ tone: "info", title: "เบิกของ: พนักงานยกเลิก" });
+    expect(decisionNotice("password_reset", row({ status: "completed" }), true, now)).toEqual({ tone: "success", title: "ขอรีเซ็ตรหัสผ่าน: ดำเนินการแล้ว" });
+  });
+
+  it("stays silent for pending rows and later edits of old decisions", () => {
+    expect(decisionNotice("leave", row({ status: "pending" }), true, now)).toBeNull();
+    expect(decisionNotice("leave", row({ decided_at: "2026-12-01T00:00:00Z" }), false, now)).toBeNull();
   });
 });
