@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
+import { RequestBadge, useRequestCounts } from "@/components/admin-request-alerts";
 import {
   Building2,
   KeyRound,
@@ -147,6 +148,7 @@ export function AdminSidebarNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const counts = useRequestCounts();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const links = items.flatMap((item) => item.type === "group" ? [...(item.href ? [{ href: item.href }] : []), ...item.children] : [item]);
   const activeHref = links
@@ -160,6 +162,9 @@ export function AdminSidebarNav({
           const groupActive = (Boolean(item.href) && item.href === activeHref) || item.children.some((child) => child.href === activeHref);
           const isOpen = expanded[item.id] ?? groupActive;
           const submenuId = `admin-nav-${item.id}`;
+          // Shown on the group itself so a collapsed group still says something is waiting.
+          const waiting = [...new Set([item.href, ...item.children.map((child) => child.href)])]
+            .reduce((sum, href) => sum + (href ? (counts[href] ?? 0) : 0), 0);
 
           return (
             <div key={item.id}>
@@ -169,10 +174,11 @@ export function AdminSidebarNav({
                     href={item.href}
                     aria-current={item.href === activeHref ? "page" : undefined}
                     onClick={onNavigate}
-                    className={`flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-secondary hover:text-secondary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${item.href === activeHref ? "bg-primary/10" : ""}`}
+                    className={`flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-lg py-2 pl-3 text-sm hover:bg-secondary hover:text-secondary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${item.href === activeHref ? "bg-primary/10" : ""}`}
                   >
                     <NavIcon icon={item.icon} solid />
-                    <span className="truncate">{item.label}</span>
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {!isOpen && <RequestBadge count={waiting} />}
                   </Link>
                   <button
                     type="button"
@@ -197,6 +203,8 @@ export function AdminSidebarNav({
               >
                 <NavIcon icon={item.icon} solid />
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {/* Open groups show each child's own count, so the total would only repeat them. */}
+                {!isOpen && <RequestBadge count={waiting} />}
                 <ChevronDown className={`size-4 shrink-0 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`} />
               </button>
               )}
@@ -215,7 +223,9 @@ export function AdminSidebarNav({
                       }`}
                     >
                       {child.icon && <NavIcon icon={child.icon} />}
-                      <span className="truncate">{child.label}</span>
+                      <span className="min-w-0 flex-1 truncate">{child.label}</span>
+                      <RequestBadge count={counts[child.href] ?? 0} />
+                      <span aria-hidden="true" className="w-4 shrink-0" />
                     </Link>
                   );
                 })}
@@ -240,7 +250,10 @@ export function AdminSidebarNav({
           >
             <NavIcon icon={item.icon ?? "dashboard"} solid />
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            {active && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />}
+            <RequestBadge count={counts[item.href] ?? 0} />
+            <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">
+              {active && <span className="size-1.5 rounded-full bg-primary" />}
+            </span>
           </Link>
         );
       })}

@@ -6,6 +6,7 @@ import { logoutAction } from "@/app/admin/actions";
 import { AdminSidebarNav, type AdminNavItem } from "@/components/admin-sidebar-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SiteLogo } from "@/components/site-logo";
+import { RequestBadge, useRequestCounts } from "@/components/admin-request-alerts";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -37,16 +38,18 @@ export function AdminMobileMenu({
   themePreference,
 }: AdminMobileMenuProps) {
   const [open, setOpen] = useState(false);
+  const waiting = Object.values(useRequestCounts()).reduce((sum, count) => sum + count, 0);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         render={
-          <Button type="button" variant="outline" size="icon" className="lg:hidden" />
+          <Button type="button" variant="outline" size="icon" className="relative lg:hidden" />
         }
       >
         <Menu />
         <span className="sr-only">เปิดเมนู</span>
+        <RequestBadge count={waiting} className="absolute -right-2 -top-2" />
       </SheetTrigger>
       <SheetContent side="left" className="w-[min(88vw,22rem)] gap-0 border-primary/20 bg-background p-0">
         <SheetHeader className="border-b border-primary/15 bg-secondary/60 px-5 py-5">

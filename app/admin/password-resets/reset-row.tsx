@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { Briefcase, Building2, KeyRound, MessageSquareText, Phone, TriangleAlert, UserSearch, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
+import { refreshRequestCounts } from "@/components/admin-request-alerts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -28,7 +29,7 @@ function CompleteDialog({ request }: { request: PasswordResetRequest }) {
   const [password, setPassword] = useState("");
   const [state, action, pending] = useActionState(completeResetAction, initial);
   const router = useRouter();
-  useEffect(() => { if (state.notice) toast.success(state.notice); else if (state.error) toast.error(state.error); }, [state.notice, state.error]);
+  useEffect(() => { if (state.notice) { toast.success(state.notice); refreshRequestCounts(); } else if (state.error) toast.error(state.error); }, [state.notice, state.error]);
   return <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (next) setPassword(randomPassword()); else if (state.temporaryPassword) router.refresh(); }}>
     <DialogTrigger render={<Button type="button" className={APPROVE_BUTTON} />}><KeyRound aria-hidden />ตั้งรหัสผ่านชั่วคราว</DialogTrigger>
     <DialogContent className="sm:max-w-md">

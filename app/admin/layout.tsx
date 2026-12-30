@@ -16,6 +16,8 @@ import { SiteLogo } from "@/components/site-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AdminProfileMenu } from "@/components/admin-profile-menu";
 import { AdminBreadcrumbs } from "@/components/admin-breadcrumbs";
+import { AdminRequestAlerts } from "@/components/admin-request-alerts";
+import { loadPendingRequests } from "@/lib/admin-request-alerts";
 import { REPORT_DEFINITIONS } from "@/lib/report-catalog";
 
 /**
@@ -241,9 +243,13 @@ export default async function AdminLayout({
   addGroup("administration", "ผู้ดูแลระบบและสิทธิ์", "administration", ["/admin/admins", "/admin/permissions", "/admin/reset"]);
   addLink("/admin/settings", "settings");
 
+  // A failure here must not take the whole admin panel down.
+  const pendingRequests = await loadPendingRequests(supabase, profile).catch(() => []);
+
   const roleLabel = profile.role === "owner" ? "เจ้าของระบบ" : "ผู้ดูแลระบบ";
 
   return (
+    <AdminRequestAlerts initial={pendingRequests}>
     <div className="flex min-h-screen flex-1 flex-col bg-background text-foreground lg:flex-row">
       <aside className="hidden shrink-0 flex-col border-primary/15 bg-card lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[264px] lg:border-r">
         <Link
@@ -289,5 +295,6 @@ export default async function AdminLayout({
         {children}
       </main>
     </div>
+    </AdminRequestAlerts>
   );
 }
