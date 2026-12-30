@@ -5,7 +5,7 @@ import { uploadLeaveAttachment } from "./leave-attachments";
 import { refreshBalances } from "./leave-balances";
 import { bangkokToday, countLeaveDays, leaveYearOf, type DayPart } from "./leave-quota";
 import { holidayDates } from "./holidays";
-import { notifyPerson } from "./line";
+import { sendDecisionNotice } from "./decision-notice";
 
 /** Signed URLs are only ever handed to the Employee who submitted the request, generated fresh per read. */
 const ATTACHMENT_URL_TTL_SECONDS = 60 * 60;
@@ -386,10 +386,7 @@ export async function decide(
   const request = await toLeaveRequest(row as LeaveRequestRow);
   const personId = (row as { person_id?: string }).person_id;
   if (personId) {
-    void notifyPerson(
-      personId,
-      `${decision === "approved" ? "คำขอลาของท่านได้รับการอนุมัติแล้ว" : "คำขอลาของท่านไม่ได้รับการอนุมัติ"}\n${request.leaveTypeName} ${request.startDate}${request.endDate !== request.startDate ? ` ถึง ${request.endDate}` : ""}${request.dayPart === "full" ? "" : request.dayPart === "am" ? " (ครึ่งเช้า)" : " (ครึ่งบ่าย)"}${note ? `\nหมายเหตุ: ${note}` : ""}`,
-    );
+    await sendDecisionNotice(personId, { kind: "leave", requestId, approved: decision === "approved", approverId: user.id, note });
   }
   return request;
 }

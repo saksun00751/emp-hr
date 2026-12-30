@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, PermissionDeniedError } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
-import { notifyPerson } from "./line";
+import { sendDecisionNotice } from "./decision-notice";
 import { callSupplyRpc } from "./supply-db";
 import { SupplyError } from "./supply-errors";
 import { parseLines, parseReason, toRpcLines, UUID_RE, type SupplyLineInput } from "./supply-input";
@@ -100,29 +100,6 @@ export async function countSuppliesByStatus(supabase: SupabaseClient): Promise<R
   return counts;
 }
 
-/** The database change is already committed when this runs, so a failed notification must never surface as a failed action. */
-async function notifyBestEffort(personId: string, buildMessage: () => Promise<string>): Promise<void> {
-  try {
-    void notifyPerson(personId, await buildMessage());
-  } catch (error) {
-    console.error("supply notification skipped", error);
-  }
-}
-
-async function describeRequest(id: string, decision: SupplyDecision): Promise<string> {
-  const admin = createServiceRoleSupabaseClient();
-  const lines = (await loadLines(admin, [id])).get(id) ?? [];
-  if (lines.length) {
-    return lines
-      .map((line) => ({ line, qty: decision === "approved" ? (line.qtyApproved ?? line.qtyRequested) : line.qtyRequested }))
-      .filter(({ qty }) => qty > 0)
-      .map(({ line, qty }) => `${line.itemName} ${qty} ${line.unit}`)
-      .join(", ");
-  }
-  const { data } = await admin.from("supply_requests").select("items").eq("id", id).maybeSingle();
-  return ((data?.items ?? []) as SupplyItem[]).map((item) => `${item.name} ${item.quantity} ${item.unit}`).join(", ");
-}
-
 /**
  * Approves (optionally with reduced quantities in `lines`; omitted = as requested) or rejects a pending request.
  * Approval deducts stock inside one database function; it fails with insufficient_stock if any item ran short.
@@ -146,8 +123,7 @@ export async function decideSupply(
     p_lines: decision === "approved" && lines ? toRpcLines(lines) : null,
     p_note: decisionNote || null,
   });
-  await notifyBestEffort(result.person_id, async () =>
-    `คำขอเบิกวัสดุอุปกรณ์ เลขที่ ${result.request_no} ${decision === "approved" ? "ได้รับการอนุมัติแล้ว" : "ไม่ได้รับการอนุมัติ"}\n${await describeRequest(id, decision)}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`);
+  await sendDecisionNotice(result.person_id, { kind: "supply", requestId: id, approved: decision === "approved", approverId: profile.id, note: decisionNote });
 }
 
 /** Back office issues stock to an Employee: an already-approved request, deducted at once. Returns the request id. */
@@ -159,7 +135,10 @@ export async function adminIssueSupply(supabase: SupabaseClient, personId: strin
   const id = await callSupplyRpc<string>("supply_admin_issue", {
     p_actor: profile.id, p_person: personId, p_lines: toRpcLines(checked), p_reason: parseReason(reason),
   });
-  await notifyBestEffort(personId, async () => `ผู้ดูแลระบบได้ดำเนินการเบิกวัสดุอุปกรณ์ให้ท่านแล้ว\n${await describeRequest(id, "approved")}`);
+  await sendDecisionNotice(personId, {
+    kind: "supply", requestId: id, approved: true, approverId: profile.id, note: null,
+    title: "✅ ผู้ดูแลระบบได้ดำเนินการเบิกวัสดุอุปกรณ์ให้ท่านแล้ว",
+  });
   return id;
 }
 

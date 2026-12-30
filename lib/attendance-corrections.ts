@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MAX_SHIFT_HOURS, bangkokLocalToIso, isoToBangkokLocal } from "./attendance-admin";
+import { MAX_SHIFT_HOURS, bangkokLocalToIso } from "./attendance-admin";
 import { bangkokDate } from "./attendance-geo";
 import { signedPhotoUrls } from "./attendance-photos";
-import { notifyPerson } from "./line";
+import { sendDecisionNotice } from "./decision-notice";
 import { PermissionDeniedError, requirePermission } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 
@@ -162,7 +162,6 @@ export async function countCorrectionsByStatus(supabase: SupabaseClient): Promis
 }
 
 /** `HH:mm` of an instant in Bangkok time. */
-function clock(iso: string): string { return isoToBangkokLocal(iso).slice(11); }
 
 /**
  * Approves (with the Admin's chosen times) or rejects (with a reason) a Pending request. Requires
@@ -213,11 +212,9 @@ export async function decideCorrection(
   });
   if (error) throw new Error(decideErrorMessage(error.message) ?? error.message);
 
-  const day = request.work_date as string;
-  void notifyPerson(
-    request.person_id as string,
-    decision === "approved" && clockOutAt
-      ? `คำขอบันทึกเวลาย้อนหลัง วันที่ ${day} ได้รับการอนุมัติแล้ว\n${clockInAt ? `เวลาเข้างาน ${clock(clockInAt)} น. · ` : ""}เวลาออกงาน ${clock(clockOutAt)} น.${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`
-      : `คำขอบันทึกเวลาย้อนหลัง วันที่ ${day} ไม่ได้รับการอนุมัติ\nเหตุผล: ${decisionNote}`,
-  );
+  await sendDecisionNotice(request.person_id as string, {
+    kind: "attendance", requestId: id, approved: decision === "approved", approverId: profile.id, note: decisionNote,
+    // For a clock-out correction the clock-in already on record is not part of the decision.
+    clockInAt, clockOutAt,
+  });
 }

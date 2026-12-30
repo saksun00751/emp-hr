@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { assertOwnExpensePhotos, MAX_EXPENSE_PHOTOS, signedExpensePhotoUrls } from "./expense-photos";
-import { notifyPerson } from "./line";
+import { sendDecisionNotice } from "./decision-notice";
 
 export { PermissionDeniedError } from "./permissions";
 
@@ -383,10 +383,7 @@ export async function decideExpense(
   }
 
   const row = data as unknown as ExpenseRow;
-  void notifyPerson(
-    row.person_id,
-    `${decision === "approved" ? "คำขอเบิกค่าใช้จ่ายของท่านได้รับการอนุมัติแล้ว" : "คำขอเบิกค่าใช้จ่ายของท่านไม่ได้รับการอนุมัติ"}\nเลขที่ ${row.claim_no} · จำนวนเงิน ฿${Number(row.amount).toLocaleString("th-TH")}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`,
-  );
+  await sendDecisionNotice(row.person_id, { kind: "expense", requestId: claimId, approved: decision === "approved", approverId: user.id, note: decisionNote });
   return toAdminClaim(row, await signedExpensePhotoUrls(row.photo_paths));
 }
 

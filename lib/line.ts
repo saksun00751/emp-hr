@@ -249,6 +249,8 @@ export async function notifyPerson(personId: string, text: string): Promise<void
     if (!data?.notify_enabled) return;
     await fetch(LINE_PUSH_URL, {
       method: "POST",
+      // Approvals wait for this push, so a stalled LINE API must not hang them.
+      signal: AbortSignal.timeout(5000),
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify({ to: data.line_user_id, messages: [{ type: "text", text: text.slice(0, 4900) }] }),
     });

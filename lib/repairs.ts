@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requirePermission, type Action } from "./permissions";
 import { createServiceRoleSupabaseClient } from "./supabase/admin";
 import { assertOwnRepairPhotos, MAX_REPAIR_PHOTOS, signedRepairPhotoUrls } from "./repair-photos";
-import { notifyPerson } from "./line";
+import { sendDecisionNotice } from "./decision-notice";
 
 export { PermissionDeniedError } from "./permissions";
 
@@ -420,10 +420,7 @@ export async function decideRepair(
   }
 
   const row = data as unknown as RepairRow;
-  void notifyPerson(
-    row.person_id,
-    `${decision === "approved" ? "คำขอแจ้งซ่อมของท่านได้รับการอนุมัติแล้ว" : "คำขอแจ้งซ่อมของท่านไม่ได้รับการอนุมัติ"}\n${row.item_name}${decisionNote ? `\nหมายเหตุ: ${decisionNote}` : ""}`,
-  );
+  await sendDecisionNotice(row.person_id, { kind: "repair", requestId: requestId, approved: decision === "approved", approverId: user.id, note: decisionNote });
   const urls = await signedRepairPhotoUrls(row.photo_paths);
   const person = one(row.people);
   return {
